@@ -281,7 +281,7 @@ export function GameSearchCombobox({
                               : "hover:bg-muted"
                           )}
                         >
-                          <div className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+                          <div className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted/60 p-0.5">
                             {isResolvingThis ? (
                               <Loader2 className="size-4 animate-spin text-primary" />
                             ) : game.cover_url ? (
@@ -289,7 +289,7 @@ export function GameSearchCombobox({
                               <img
                                 src={game.cover_url}
                                 alt={game.title}
-                                className="size-full object-cover"
+                                className="size-full object-contain"
                               />
                             ) : (
                               <Dice5 className="size-5 text-primary/75" />

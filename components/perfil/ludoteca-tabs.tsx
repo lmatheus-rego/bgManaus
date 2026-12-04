@@ -231,13 +231,13 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
             >
               <CardContent className="flex flex-col gap-3 pt-4">
                 <div className="flex items-start gap-3">
-                  <div className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                  <div className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/60 p-0.5">
                     {displayCover ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={displayCover}
                         alt={game.title}
-                        className="size-full object-cover"
+                        className="size-full object-contain"
                       />
                     ) : (
                       <Dice5 className="size-6 text-muted-foreground" />

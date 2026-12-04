@@ -309,12 +309,12 @@ export function CreateEventDialog({
           <div className="space-y-1.5">
             <Label htmlFor="event-banner">Banner do evento (opcional)</Label>
             {bannerPreview ? (
-              <div className="relative overflow-hidden rounded-xl border border-border bg-muted">
+              <div className="relative overflow-hidden rounded-xl border border-border bg-muted/60 p-1.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={bannerPreview}
                   alt="Pré-visualização do banner"
-                  className="aspect-[16/9] w-full object-cover"
+                  className="aspect-[16/9] w-full object-contain"
                 />
                 <Button
                   type="button"

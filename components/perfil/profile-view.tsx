@@ -510,13 +510,13 @@ export function ProfileView({
                   className="border-rose-500/25 bg-gradient-to-br from-rose-500/10 via-card to-card transition-colors hover:border-rose-500/45"
                 >
                   <CardContent className="flex items-center gap-3 p-3.5">
-                    <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                    <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/60 p-0.5">
                       {game.cover_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={game.cover_url}
                           alt={game.title}
-                          className="size-full object-cover"
+                          className="size-full object-contain"
                         />
                       ) : (
                         <Dice5 className="size-6 text-rose-700 dark:text-rose-300" />

@@ -463,12 +463,12 @@ export function InboxClient({
                               </AvatarFallback>
                             </Avatar>
                             {thumbUrl && (
-                              <div className="absolute -right-1 -bottom-1 size-5 overflow-hidden rounded-md border border-card bg-muted shadow-xs">
+                              <div className="absolute -right-1 -bottom-1 size-5 overflow-hidden rounded-md border border-card bg-muted/80 p-0.5 shadow-xs">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                   src={thumbUrl}
                                   alt={gameTitle ?? "Jogo"}
-                                  className="size-full object-cover"
+                                  className="size-full object-contain"
                                 />
                               </div>
                             )}
@@ -580,7 +580,7 @@ export function InboxClient({
                   {activeThread.listing && (
                     <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-3 py-2">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+                        <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted/60 p-0.5">
                           {activeThread.listing.photos[0] ||
                           activeThread.listing.game?.cover_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
@@ -594,7 +594,7 @@ export function InboxClient({
                                 activeThread.listing.game?.title ??
                                 "Jogo anunciado"
                               }
-                              className="size-full object-cover"
+                              className="size-full object-contain"
                             />
                           ) : (
                             <Dice5 className="size-4 text-muted-foreground" />

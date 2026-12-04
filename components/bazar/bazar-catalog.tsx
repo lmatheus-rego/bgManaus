@@ -422,7 +422,7 @@ export function BazarCatalog({ listings, currentUserId }: BazarCatalogProps) {
                   <button
                     type="button"
                     onClick={() => handleOpenDetails(listing)}
-                    className="group relative block aspect-[4/3] w-full overflow-hidden bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="group relative block aspect-[4/3] w-full overflow-hidden bg-muted/60 p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     aria-label={`Ver fotos e detalhes de ${listing.game.title}`}
                   >
                     {displayImage ? (
@@ -430,7 +430,7 @@ export function BazarCatalog({ listings, currentUserId }: BazarCatalogProps) {
                       <img
                         src={displayImage}
                         alt={listing.game.title}
-                        className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        className="size-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
                       />
                     ) : (
                       <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground">
@@ -755,7 +755,7 @@ export function BazarCatalog({ listings, currentUserId }: BazarCatalogProps) {
                         type="button"
                         onClick={() => setActivePhotoIndex(idx)}
                         className={cn(
-                          "relative size-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all",
+                          "relative size-16 shrink-0 overflow-hidden rounded-lg border-2 bg-muted/60 p-0.5 transition-all",
                           activePhotoIndex === idx
                             ? "border-primary ring-2 ring-primary/20"
                             : "border-border opacity-75 hover:opacity-100"
@@ -765,7 +765,7 @@ export function BazarCatalog({ listings, currentUserId }: BazarCatalogProps) {
                         <img
                           src={url}
                           alt={`Miniatura ${idx + 1}`}
-                          className="size-full object-cover"
+                          className="size-full object-contain"
                         />
                       </button>
                     ))}

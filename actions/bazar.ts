@@ -2,8 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { GAME_CONDITIONS } from "@/lib/constants/manaus";
-import { createUserNotification } from "@/lib/email/notifications";
+import { formatBRL, GAME_CONDITIONS } from "@/lib/constants/manaus";
+import {
+  broadcastSiteNotification,
+  createUserNotification,
+} from "@/lib/email/notifications";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult, Message, UserGame } from "@/types/database";
 
@@ -83,7 +86,7 @@ export async function upsertListingAction(
 
   const { data: existing, error: fetchError } = await supabase
     .from("user_games")
-    .select("id, is_favorite, want_to_play")
+    .select("id, is_favorite, want_to_play, listing_type")
     .eq("user_id", user.id)
     .eq("game_id", parsed.data.gameId)
     .maybeSingle();
@@ -124,6 +127,39 @@ export async function upsertListingAction(
       success: false,
       error: error?.message ?? "Não foi possível salvar o anúncio no bazar.",
     };
+  }
+
+  const isNewListing = !existing || existing.listing_type === "none";
+
+  if (isNewListing) {
+    const [{ data: gameRow }, { data: sellerProfile }] = await Promise.all([
+      supabase
+        .from("games")
+        .select("title")
+        .eq("id", parsed.data.gameId)
+        .maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("full_name, username")
+        .eq("id", user.id)
+        .maybeSingle(),
+    ]);
+
+    const gameTitle = gameRow?.title ?? "Jogo de Tabuleiro";
+    const sellerName =
+      sellerProfile?.full_name || sellerProfile?.username || "Um jogador";
+    const priceLabel =
+      parsed.data.listingType === "trade"
+        ? "para troca"
+        : formatBRL(normalizedPrice);
+
+    await broadcastSiteNotification({
+      excludeUserId: user.id,
+      type: "new_bazar_item",
+      title: `Novo item no Bazar: ${gameTitle}`,
+      body: `${sellerName} anunciou ${gameTitle} (${priceLabel}) no Bazar Manauara.`,
+      link: "/bazar",
+    });
   }
 
   revalidatePath("/bazar");

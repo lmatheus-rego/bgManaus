@@ -620,13 +620,13 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                       key={game.id}
                       className="flex items-center gap-3 rounded-xl border border-border bg-muted/20 p-3"
                     >
-                      <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-card">
+                      <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/60 p-0.5">
                         {game.cover_url ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={game.cover_url}
                             alt={game.title}
-                            className="size-full object-cover"
+                            className="size-full object-contain"
                           />
                         ) : (
                           <Dice5 className="size-6 text-muted-foreground" />

@@ -7,8 +7,6 @@ import {
   Clock,
   ExternalLink,
   Globe,
-  LayoutGrid,
-  Map as MapIcon,
   MapPin,
   MessageCircle,
   Plus,
@@ -18,13 +16,11 @@ import {
   X,
 } from "lucide-react";
 import {
-  getNeighborhoodCoords,
   MANAUS_ZONES_AND_NEIGHBORHOODS,
   VENUE_SERVICES,
 } from "@/lib/constants/manaus";
 import { cn } from "@/lib/utils";
 import type { Venue, VenueService } from "@/types/database";
-import { ManausMap, type ManausMapMarker } from "@/components/map/manaus-map";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -62,7 +58,6 @@ interface VenuesBoardProps {
 }
 
 type ServiceFilter = "all" | VenueService;
-type ViewMode = "cards" | "map";
 
 export function VenuesBoard({
   venues,
@@ -75,7 +70,6 @@ export function VenuesBoard({
   const [serviceFilter, setServiceFilter] = useState<ServiceFilter>("all");
   const [neighborhoodFilter, setNeighborhoodFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState(initialSearch);
-  const [viewMode, setViewMode] = useState<ViewMode>("cards");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<"request" | "admin">("request");
 
@@ -114,29 +108,6 @@ export function VenuesBoard({
       return true;
     });
   }, [venues, serviceFilter, neighborhoodFilter, searchQuery]);
-
-  const mapMarkers: ManausMapMarker[] = useMemo(() => {
-    return filteredVenues.map((venue) => {
-      const fallbackCoords = getNeighborhoodCoords(venue.neighborhood);
-      const serviceLabels = venue.services
-        .filter(isVenueService)
-        .map((s) => VENUE_SERVICE_BADGES[s].shortLabel)
-        .join(" • ");
-
-      return {
-        id: venue.id,
-        kind: "venue",
-        title: venue.name,
-        subtitle: serviceLabels || undefined,
-        neighborhood: venue.neighborhood,
-        addressLabel: `${venue.address} — ${venue.neighborhood}`,
-        lat: venue.latitude ?? fallbackCoords.lat,
-        lng: venue.longitude ?? fallbackCoords.lng,
-        href: `/lugares?q=${encodeURIComponent(venue.name)}`,
-        badgeText: venue.neighborhood,
-      };
-    });
-  }, [filteredVenues]);
 
   const hasActiveFilters =
     serviceFilter !== "all" ||
@@ -218,70 +189,38 @@ export function VenuesBoard({
         </div>
       </div>
 
-      {/* Filtros e Alternância Cards / Mapa */}
+      {/* Filtros de Serviço, Bairro e Busca */}
       <Card>
         <CardContent className="space-y-4 p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            {/* Filtro por Serviço */}
-            <div className="flex flex-wrap items-center gap-1.5">
+          {/* Filtro por Serviço */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setServiceFilter("all")}
+              className={cn(
+                "rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
+                serviceFilter === "all"
+                  ? "border-primary bg-primary/20 text-primary"
+                  : "border-border bg-background/60 text-muted-foreground hover:bg-muted hover:text-foreground"
+              )}
+            >
+              Todos
+            </button>
+            {VENUE_SERVICES.map((svc) => (
               <button
+                key={svc.value}
                 type="button"
-                onClick={() => setServiceFilter("all")}
+                onClick={() => setServiceFilter(svc.value)}
                 className={cn(
                   "rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
-                  serviceFilter === "all"
+                  serviceFilter === svc.value
                     ? "border-primary bg-primary/20 text-primary"
                     : "border-border bg-background/60 text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
-                Todos
+                {svc.label}
               </button>
-              {VENUE_SERVICES.map((svc) => (
-                <button
-                  key={svc.value}
-                  type="button"
-                  onClick={() => setServiceFilter(svc.value)}
-                  className={cn(
-                    "rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
-                    serviceFilter === svc.value
-                      ? "border-primary bg-primary/20 text-primary"
-                      : "border-border bg-background/60 text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )}
-                >
-                  {svc.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Alternância Cards vs Mapa */}
-            <div className="inline-flex w-full rounded-xl border border-border bg-muted/50 p-1 sm:w-auto">
-              <button
-                type="button"
-                onClick={() => setViewMode("cards")}
-                className={cn(
-                  "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
-                  viewMode === "cards"
-                    ? "bg-card text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <LayoutGrid className="size-3.5" />
-                Vitrine em Cards
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("map")}
-                className={cn(
-                  "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
-                  viewMode === "map"
-                    ? "bg-sky-500/20 text-sky-700 dark:text-sky-300 shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <MapIcon className="size-3.5" />
-                Mapa de Manaus
-              </button>
-            </div>
+            ))}
           </div>
 
           <div className="grid gap-3 md:grid-cols-12">
@@ -394,12 +333,6 @@ export function VenuesBoard({
             )}
           </CardContent>
         </Card>
-      ) : viewMode === "map" ? (
-        <ManausMap
-          markers={mapMarkers}
-          heightClassName="h-[480px]"
-          showFilterBar={false}
-        />
       ) : (
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {filteredVenues.map((venue) => {
@@ -416,12 +349,12 @@ export function VenuesBoard({
               >
                 {/* Foto / Banner */}
                 {venue.image_url ? (
-                  <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border bg-muted">
+                  <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border bg-muted/60 p-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={venue.image_url}
                       alt={venue.name}
-                      className="size-full object-cover"
+                      className="size-full object-contain"
                     />
                     <div className="absolute right-2.5 bottom-2.5">
                       <Badge className="border border-border/80 bg-background/85 text-foreground backdrop-blur-sm">

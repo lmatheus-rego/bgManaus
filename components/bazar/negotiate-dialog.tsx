@@ -222,13 +222,13 @@ export function NegotiateDialog({
 
         {/* Resumo do Anúncio + Anunciante */}
         <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 p-2.5">
-          <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+          <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/60 p-0.5">
             {thumbUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={thumbUrl}
                 alt={listing.game.title}
-                className="size-full object-cover"
+                className="size-full object-contain"
               />
             ) : (
               <Dice5 className="size-6 text-muted-foreground" />

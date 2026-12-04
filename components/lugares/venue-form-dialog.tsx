@@ -431,12 +431,12 @@ export function VenueFormDialog({
           <div className="space-y-1.5">
             <Label htmlFor="venue-image">Foto ou fachada do local (opcional)</Label>
             {imagePreview ? (
-              <div className="relative overflow-hidden rounded-xl border border-border bg-muted">
+              <div className="relative overflow-hidden rounded-xl border border-border bg-muted/60 p-1.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={imagePreview}
                   alt="Pré-visualização do local"
-                  className="aspect-[16/9] w-full object-cover"
+                  className="aspect-[16/9] w-full object-contain"
                 />
                 <Button
                   type="button"

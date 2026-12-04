@@ -164,12 +164,12 @@ export function AdminVenuesClient({
             {/* Miniatura / Foto */}
             <div className="shrink-0 md:w-52">
               {venue.image_url ? (
-                <div className="aspect-[16/10] overflow-hidden rounded-lg border border-border bg-muted">
+                <div className="aspect-[16/10] overflow-hidden rounded-lg border border-border bg-muted/60 p-1">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={venue.image_url}
                     alt={venue.name}
-                    className="size-full object-cover"
+                    className="size-full object-contain"
                   />
                 </div>
               ) : (

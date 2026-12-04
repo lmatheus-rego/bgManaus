@@ -1,6 +1,6 @@
 # GEMINI.md — Contrato de Arquitetura Mesa Aberta Manaus × LABG
 
-Portal web da comunidade de **Board Games e RPG de Manaus/AM** em parceria com a **LABG (Liga Amazonense de Board Game)**, construído com **Next.js 15 (App Router)**, **TypeScript estrito**, **Tailwind CSS v4**, **shadcn/ui (Base UI)**, **Leaflet** e **Supabase** (Auth Email + Google OAuth, PostgreSQL, Realtime e Storage), pronto para deploy na **Vercel**.
+Portal web da comunidade de **Board Games e RPG de Manaus/AM** em parceria com a **LABG (Liga Amazonense de Board Game)**, construído com **Next.js 15 (App Router)**, **TypeScript estrito**, **Tailwind CSS v4**, **shadcn/ui (Base UI)** e **Supabase** (Auth Email + Google OAuth, PostgreSQL, Realtime e Storage), pronto para deploy na **Vercel**.
 
 ---
 
@@ -37,16 +37,15 @@ bgManaus/
 │   │   ├── server.ts                # createClient() server SSR + createAdminClient()
 │   │   └── profile.ts               # getCurrentUserAndProfile() (auto-heal) + getMyPrivateAddress()
 │   ├── email/
-│   │   └── notifications.ts         # Envio de notificações in-app + e-mail transacional via Resend API
+│   │   └── notifications.ts         # Notificações no site (individuais + broadcast comunitário) e e-mail via Resend API
 │   └── utils/
 │       └── image-optimizer.ts       # Otimização client-side para WebP (avatars 256px, fotos 1200px)
 ├── components/
 │   ├── ui/                          # shadcn/ui (Base UI)
 │   ├── auth/                        # GoogleAuthButton (OAuth Google para login e cadastro)
 │   ├── layout/                      # AppShell (Portal Ludopedia, apelido+avatar, ThemeToggle, NotificationBell), BrandLogo, ThemeProvider, NavigationProgress, PlayerAvatar
-│   ├── map/                         # ManausMap (Leaflet claro/escuro + fallback OpenStreetMap iframe)
 │   ├── games/                       # GameSearchCombobox (Portal body + auto-persistência + modal manual BG/RPG)
-│   ├── home/                        # HomeHeroCarousel (criar/entrar em mesas + eventos), HomeTablesSection (assentos + mapa) e HomeRankingCard (LABG)
+│   ├── home/                        # HomeHeroCarousel (criar/entrar em mesas + eventos), HomeTablesSection (assentos) e HomeRankingCard (LABG)
 │   ├── mesas/                       # Mesas (BG/RPG, jogo em aberto), TableSeatingDiagram e chat realtime
 │   ├── bazar/                       # Vitrine, modal anúncio (WebP), chat privado
 │   ├── ranking/                     # Ranking mensal/anual LABG, pódio, equipes, admin
@@ -71,7 +70,7 @@ bgManaus/
 │   ├── (auth)/                      # /login, /cadastro (Email + Google)
 │   └── (app)/
 │       ├── layout.tsx               # AppShell com getCurrentUserAndProfile()
-│       ├── page.tsx                 # Portal Home (Eventos, Mesas BG/RPG com assentos/mapa, Bazar, Lugares, LABG)
+│       ├── page.tsx                 # Portal Home (Carrossel Eventos, Mesas BG/RPG com assentos, Ranking LABG, Bazar, Lugares)
 │       ├── mesas/                   # /mesas, /mesas/nova, /mesas/[id]
 │       ├── bazar/                   # /bazar
 │       ├── mensagens/               # /mensagens
@@ -89,14 +88,15 @@ bgManaus/
         ├── 0002_evolution_schema.sql # Perfil completo, endereço privado, mesas flexíveis, venues e seed
         ├── 0003_mesa_aberta_rpg.sql # Categoria BG/RPG e decide_on_spot em game_tables + seed RPG
         ├── 0004_fix_grants_and_permissions.sql # GRANTs completos no schema public, backfill de profiles e consolidação idempotente
-        └── 0005_notifications.sql   # Tabela notifications, RLS, Realtime e GRANTs
+        ├── 0005_notifications.sql   # Tabela notifications, RLS, Realtime e GRANTs
+        └── 0006_notifications_broadcast.sql # Tipos new_table e new_bazar_item no sininho (notificação comunitária)
 ```
 
 ---
 
 ## 3. Convenções Técnicas Obrigatórias
 
-1. **Server Components por padrão:** Todas as páginas em `app/(app)/**` devem ser Server Components com `export const dynamic = "force-dynamic";`. Use `"use client"` apenas onde houver estado interativo, uploads Storage, mapa Leaflet ou assinaturas Realtime.
+1. **Server Components por padrão:** Todas as páginas em `app/(app)/**` devem ser Server Components com `export const dynamic = "force-dynamic";`. Use `"use client"` apenas onde houver estado interativo, uploads Storage ou assinaturas Realtime.
 2. **Server Actions para mutações:** Validação com `zod` v4 (`.issues[0]?.message`), checagem de `supabase.auth.getUser()`, `revalidatePath(...)` e retorno `ActionResult<T>`.
 3. **Privacidade Crítica de Endereço:**
    - Em `game_tables`, o `SELECT` em `full_address` é **REVOGADO** para `anon` e `authenticated`.

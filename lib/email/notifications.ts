@@ -178,3 +178,63 @@ export async function createUserNotification({
     });
   }
 }
+
+interface BroadcastSiteNotificationParams {
+  excludeUserId?: string | null;
+  type: Extract<NotificationType, "new_table" | "new_bazar_item" | "system">;
+  title: string;
+  body: string;
+  link: string;
+}
+
+/**
+ * Envia notificação EXCLUSIVAMENTE no site (sininho) para todos os jogadores
+ * cadastrados, sem disparar e-mails.
+ */
+export async function broadcastSiteNotification({
+  excludeUserId,
+  type,
+  title,
+  body,
+  link,
+}: BroadcastSiteNotificationParams): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const client = admin ?? (await createClient());
+
+    let query = client.from("profiles").select("id");
+    if (excludeUserId) {
+      query = query.neq("id", excludeUserId);
+    }
+
+    const { data: recipients, error: profilesError } = await query;
+    if (profilesError || !recipients || recipients.length === 0) {
+      return;
+    }
+
+    const buildRows = (notificationType: NotificationType) =>
+      recipients.map((recipient) => ({
+        user_id: recipient.id,
+        type: notificationType,
+        title,
+        body,
+        link,
+      }));
+
+    const chunkSize = 200;
+    const rows = buildRows(type);
+
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const chunk = rows.slice(i, i + chunkSize);
+      const { error } = await client.from("notifications").insert(chunk);
+
+      // Fallback caso o banco ainda esteja na constraint antiga (antes da migration 0006)
+      if (error?.code === "23514" && type !== "system") {
+        const fallbackChunk = buildRows("system").slice(i, i + chunkSize);
+        await client.from("notifications").insert(fallbackChunk);
+      }
+    }
+  } catch {
+    // Falha silenciosa caso a tabela notifications ainda não exista no Supabase
+  }
+}

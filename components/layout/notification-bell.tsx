@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import {
   Bell,
   CheckCheck,
+  Dice5,
   MessageSquare,
+  ShoppingBag,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -51,6 +53,12 @@ function formatRelativeTimePt(isoDate: string): string {
 function NotificationIcon({ type }: { type: NotificationType }) {
   if (type === "bazar_message") {
     return <MessageSquare className="size-4 text-amber-600 dark:text-amber-400" />;
+  }
+  if (type === "new_bazar_item") {
+    return <ShoppingBag className="size-4 text-amber-600 dark:text-amber-400" />;
+  }
+  if (type === "new_table") {
+    return <Dice5 className="size-4 text-primary" />;
   }
   if (type === "table_join_request" || type === "table_approved") {
     return <Users className="size-4 text-primary" />;
@@ -175,8 +183,8 @@ export function NotificationBell({
         <div className="max-h-80 overflow-y-auto">
           {items.length === 0 ? (
             <div className="px-4 py-8 text-center text-xs text-muted-foreground">
-              Nenhuma notificação ainda. Avisaremos quando pedirem vaga na sua
-              mesa ou enviarem mensagem no Bazar.
+              Nenhuma notificação ainda. Avisaremos quando surgirem novas mesas,
+              novos itens no Bazar, pedidos de vaga ou mensagens.
             </div>
           ) : (
             <div className="divide-y divide-border/70">

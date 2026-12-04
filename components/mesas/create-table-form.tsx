@@ -309,13 +309,13 @@ export function CreateTableForm({
                     key={game.id}
                     className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 py-1 pr-2 pl-1.5"
                   >
-                    <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-card">
+                    <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-muted/60 p-0.5">
                       {game.cover_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={game.cover_url}
                           alt={game.title}
-                          className="size-full object-cover"
+                          className="size-full object-contain"
                         />
                       ) : (
                         <Dice5 className="size-3.5 text-muted-foreground" />

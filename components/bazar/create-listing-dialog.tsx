@@ -294,13 +294,13 @@ export function CreateListingDialog({
             <Label>Jogo *</Label>
             {selectedGame ? (
               <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 p-2.5">
-                <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/60 p-0.5">
                   {selectedGame.cover_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={selectedGame.cover_url}
                       alt={selectedGame.title}
-                      className="size-full object-cover"
+                      className="size-full object-contain"
                     />
                   ) : (
                     <Dice5 className="size-6 text-muted-foreground" />
@@ -477,13 +477,13 @@ export function CreateListingDialog({
               {photos.map((url, idx) => (
                 <div
                   key={url}
-                  className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-muted"
+                  className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-muted/60 p-1"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={url}
                     alt={`Foto ${idx + 1} do anúncio`}
-                    className="size-full object-cover"
+                    className="size-full object-contain"
                   />
                   {idx === 0 && (
                     <span className="absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white">

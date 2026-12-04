@@ -5,7 +5,7 @@
 CREATE TABLE IF NOT EXISTS public.notifications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  type TEXT NOT NULL CHECK (type IN ('table_join_request', 'bazar_message', 'table_approved', 'system')),
+  type TEXT NOT NULL CHECK (type IN ('table_join_request', 'bazar_message', 'table_approved', 'new_table', 'new_bazar_item', 'system')),
   title TEXT NOT NULL,
   body TEXT NOT NULL,
   link TEXT NOT NULL,

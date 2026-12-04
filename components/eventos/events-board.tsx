@@ -328,14 +328,21 @@ export function EventsBoard({
                 <div>
                   {/* Banner ou cabeçalho visual */}
                   {event.banner_url ? (
-                    <div className="relative aspect-[16/9] w-full overflow-hidden bg-muted">
+                    <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border bg-muted/60 p-1.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={event.banner_url}
+                        alt=""
+                        aria-hidden="true"
+                        className="absolute inset-0 size-full scale-110 object-cover opacity-25 blur-md"
+                      />
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={event.banner_url}
                         alt={event.title}
-                        className="size-full object-cover"
+                        className="relative z-10 size-full object-contain"
                       />
-                      <div className="absolute top-3 left-3 flex flex-col items-center rounded-xl bg-card/95 px-2.5 py-1.5 text-center shadow-sm backdrop-blur-xs">
+                      <div className="absolute top-3 left-3 z-20 flex flex-col items-center rounded-xl bg-card/95 px-2.5 py-1.5 text-center shadow-sm backdrop-blur-xs">
                         <span className="text-lg leading-none font-extrabold text-primary">
                           {formatted.day}
                         </span>
@@ -345,7 +352,7 @@ export function EventsBoard({
                       </div>
                       <Badge
                         variant="secondary"
-                        className="absolute top-3 right-3 bg-card/95 backdrop-blur-xs"
+                        className="absolute top-3 right-3 z-20 bg-card/95 backdrop-blur-xs"
                       >
                         <MapPin className="size-3 text-primary" />
                         {event.neighborhood}

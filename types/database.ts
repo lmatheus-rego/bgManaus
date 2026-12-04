@@ -22,6 +22,8 @@ export type NotificationType =
   | "table_join_request"
   | "bazar_message"
   | "table_approved"
+  | "new_table"
+  | "new_bazar_item"
   | "system";
 
 export interface Database {

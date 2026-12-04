@@ -9,7 +9,10 @@ import {
   isValidManausNeighborhood,
   normalizeNeighborhood,
 } from "@/lib/constants/manaus";
-import { createUserNotification } from "@/lib/email/notifications";
+import {
+  broadcastSiteNotification,
+  createUserNotification,
+} from "@/lib/email/notifications";
 import { createClient } from "@/lib/supabase/server";
 import type {
   ActionResult,
@@ -296,6 +299,23 @@ export async function createTableAction(
       };
     }
   }
+
+  const { data: hostProfile } = await supabase
+    .from("profiles")
+    .select("full_name, username")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const hostName =
+    hostProfile?.full_name || hostProfile?.username || "Um jogador";
+
+  await broadcastSiteNotification({
+    excludeUserId: user.id,
+    type: "new_table",
+    title: `Nova mesa aberta: ${parsed.data.title}`,
+    body: `${hostName} abriu uma mesa em ${normalizedNeighborhood} com ${parsed.data.maxPlayers} vagas.`,
+    link: `/mesas/${createdTableId}`,
+  });
 
   revalidatePath("/mesas");
   revalidatePath("/");

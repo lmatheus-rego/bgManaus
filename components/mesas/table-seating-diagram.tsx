@@ -136,7 +136,7 @@ export function TableSeatingDiagram({
               src={gameCoverUrl}
               alt={gameTitle || "Jogo da mesa"}
               className={cn(
-                "rounded-md border border-white/15 object-cover shadow-sm",
+                "rounded-md border border-white/15 bg-black/25 object-contain p-0.5 shadow-sm",
                 compact ? "size-7" : "size-11"
               )}
             />

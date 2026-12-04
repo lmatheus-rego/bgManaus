@@ -1,19 +1,15 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
   Dices,
-  LayoutGrid,
-  Map as MapIcon,
   MapPin,
   PlusCircle,
   Users,
 } from "lucide-react";
 import { PlayerAvatar } from "@/components/layout/player-avatar";
-import { ManausMap, type ManausMapMarker } from "@/components/map/manaus-map";
 import { TableSeatingDiagram } from "@/components/mesas/table-seating-diagram";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -29,7 +25,6 @@ import type { HomeTableItem } from "./types";
 
 interface HomeTablesSectionProps {
   tables: HomeTableItem[];
-  mapMarkers: ManausMapMarker[];
 }
 
 function formatDateTimeManaus(isoDate: string): string {
@@ -72,12 +67,7 @@ function getCategoryBadgeClass(category: TableCategory): string {
   }
 }
 
-export function HomeTablesSection({
-  tables,
-  mapMarkers,
-}: HomeTablesSectionProps) {
-  const [activeView, setActiveView] = useState<"mesas" | "mapa">("mesas");
-
+export function HomeTablesSection({ tables }: HomeTablesSectionProps) {
   return (
     <section className="space-y-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -86,50 +76,21 @@ export function HomeTablesSection({
             Mesas Abertas em Manaus
           </h2>
           <p className="text-xs text-muted-foreground sm:text-sm">
-            Mesas de Board Games & RPG por bairro ou no mapa da cidade.
+            Mesas de Board Games &amp; RPG com vagas e assentos em tempo real.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-          <div
-            role="group"
-            aria-label="Alternar visualização de mesas e mapa"
-            className="inline-flex rounded-xl border border-border bg-card p-1"
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/mesas/nova"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "gap-1.5"
+            )}
           >
-            <button
-              type="button"
-              onClick={() => setActiveView("mesas")}
-              aria-pressed={activeView === "mesas"}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm",
-                activeView === "mesas"
-                  ? "bg-primary/20 text-primary shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-              )}
-            >
-              <LayoutGrid className="size-3.5" />
-              Mesas & Assentos
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView("mapa")}
-              aria-pressed={activeView === "mapa"}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm",
-                activeView === "mapa"
-                  ? "bg-sky-500/20 text-sky-700 dark:text-sky-300 shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-              )}
-            >
-              <MapIcon className="size-3.5" />
-              Mapa de Manaus
-              {mapMarkers.length > 0 && (
-                <span className="rounded-full bg-primary/20 px-1.5 py-0.5 text-[10px] leading-none font-bold text-primary">
-                  {mapMarkers.length}
-                </span>
-              )}
-            </button>
-          </div>
+            <PlusCircle className="size-3.5 text-primary" />
+            Criar Mesa
+          </Link>
 
           <Link
             href="/mesas"
@@ -144,14 +105,8 @@ export function HomeTablesSection({
         </div>
       </div>
 
-      {activeView === "mapa" ? (
-        <ManausMap
-          markers={mapMarkers}
-          heightClassName="h-[420px]"
-          showFilterBar
-        />
-      ) : tables.length > 0 ? (
-        <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+      {tables.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2">
           {tables.map((item) => {
             const {
               table,
@@ -314,8 +269,8 @@ export function HomeTablesSection({
               Nenhuma mesa aberta no momento
             </p>
             <p className="mt-1 max-w-md text-xs text-muted-foreground">
-              Crie uma mesa de Board Game ou RPG no seu bairro ou confira o Mapa
-              de Manaus.
+              Crie uma mesa de Board Game ou RPG no seu bairro e chame outros
+              jogadores de Manaus.
             </p>
             <Link
               href="/mesas/nova"
