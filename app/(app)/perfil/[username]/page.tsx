@@ -1,0 +1,69 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { loadProfileDetails } from "@/components/perfil/load-profile-data";
+import { ProfileView } from "@/components/perfil/profile-view";
+import { createClient } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+interface PublicProfilePageProps {
+  params: Promise<{ username: string }>;
+}
+
+export async function generateMetadata({
+  params,
+}: PublicProfilePageProps): Promise<Metadata> {
+  const { username } = await params;
+  const cleanUsername = decodeURIComponent(username);
+  return {
+    title: `@${cleanUsername} | BG Manaus`,
+    description: `Perfil e ludoteca de @${cleanUsername} na comunidade de board games de Manaus/AM.`,
+  };
+}
+
+export default async function PublicProfilePage({
+  params,
+}: PublicProfilePageProps) {
+  const { username } = await params;
+  const cleanUsername = decodeURIComponent(username).trim();
+
+  const hasSupabaseEnv = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  );
+
+  if (!hasSupabaseEnv || !cleanUsername) {
+    notFound();
+  }
+
+  const supabase = await createClient();
+
+  const [{ data: profile }, { data: authData }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("*")
+      .eq("username", cleanUsername)
+      .maybeSingle(),
+    supabase.auth.getUser(),
+  ]);
+
+  if (!profile) {
+    notFound();
+  }
+
+  const isOwnProfile = Boolean(
+    authData.user && authData.user.id === profile.id
+  );
+  const details = await loadProfileDetails(profile.id);
+
+  return (
+    <ProfileView
+      profile={profile}
+      userGames={details.userGames}
+      teams={details.teams}
+      annualRanking={details.annualRanking}
+      currentYear={details.currentYear}
+      isOwnProfile={isOwnProfile}
+    />
+  );
+}

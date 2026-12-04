@@ -1,0 +1,622 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import {
+  GAME_TABLE_SAFE_COLUMNS,
+  MANAUS_NEIGHBORHOODS,
+} from "@/lib/constants/manaus";
+import { createClient } from "@/lib/supabase/server";
+import type {
+  ActionResult,
+  Message,
+  ParticipantStatus,
+  TableDifficulty,
+  TableStatus,
+} from "@/types/database";
+
+const createTableSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(3, "O título da mesa deve ter pelo menos 3 caracteres.")
+    .max(120, "O título da mesa deve ter no máximo 120 caracteres."),
+  description: z
+    .string()
+    .trim()
+    .max(2000, "A descrição deve ter no máximo 2000 caracteres.")
+    .optional(),
+  scheduledAt: z
+    .string()
+    .trim()
+    .min(1, "Informe a data e o horário da mesa.")
+    .refine((value) => !Number.isNaN(new Date(value).getTime()), {
+      message: "Data e horário inválidos.",
+    })
+    .refine((value) => new Date(value).getTime() > Date.now() - 60_000, {
+      message: "Escolha uma data e horário futuros para a mesa.",
+    }),
+  estimatedDurationMinutes: z
+    .number()
+    .int("A duração estimada deve ser um número inteiro de minutos.")
+    .min(15, "A duração mínima estimada é de 15 minutos.")
+    .max(1440, "A duração máxima estimada é de 1440 minutos.")
+    .nullable()
+    .optional(),
+  maxPlayers: z
+    .number()
+    .int("O número de vagas deve ser inteiro.")
+    .min(2, "A mesa precisa ter no mínimo 2 vagas (incluindo o anfitrião).")
+    .max(30, "O máximo permitido é de 30 vagas por mesa."),
+  difficulty: z.enum(["light", "medium", "heavy"], {
+    message: "Selecione uma dificuldade válida.",
+  }),
+  neighborhood: z.enum(MANAUS_NEIGHBORHOODS, {
+    message: "Selecione um bairro válido de Manaus.",
+  }),
+  fullAddress: z
+    .string()
+    .trim()
+    .min(5, "Informe o endereço completo da mesa (mínimo 5 caracteres).")
+    .max(300, "O endereço deve ter no máximo 300 caracteres."),
+  gameIds: z
+    .array(z.string().uuid("Identificador de jogo inválido."))
+    .min(1, "Selecione pelo menos 1 jogo para a mesa."),
+});
+
+const requestJoinSchema = z.object({
+  tableId: z.string().uuid("Mesa inválida."),
+  message: z
+    .string()
+    .trim()
+    .max(300, "A mensagem deve ter no máximo 300 caracteres.")
+    .optional(),
+});
+
+const updateParticipantSchema = z.object({
+  tableId: z.string().uuid("Mesa inválida."),
+  participantId: z.string().uuid("Participante inválido."),
+  status: z.enum(["approved", "rejected"], {
+    message: "Status de participação inválido.",
+  }),
+});
+
+const updateTableStatusSchema = z.object({
+  tableId: z.string().uuid("Mesa inválida."),
+  status: z.enum(["open", "full", "cancelled", "finished"], {
+    message: "Status da mesa inválido.",
+  }),
+});
+
+const sendMessageSchema = z.object({
+  tableId: z.string().uuid("Mesa inválida."),
+  content: z
+    .string()
+    .trim()
+    .min(1, "Digite uma mensagem antes de enviar.")
+    .max(2000, "A mensagem deve ter no máximo 2000 caracteres."),
+});
+
+export interface CreateTableInput {
+  title: string;
+  description?: string;
+  scheduledAt: string;
+  estimatedDurationMinutes?: number | null;
+  maxPlayers: number;
+  difficulty: TableDifficulty;
+  neighborhood: string;
+  fullAddress: string;
+  gameIds: string[];
+}
+
+export async function createTableAction(
+  input: CreateTableInput
+): Promise<ActionResult<{ id: string }>> {
+  const parsed = createTableSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        "Dados inválidos para criar a mesa.",
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      success: false,
+      error: "Você precisa estar logado para criar uma mesa.",
+    };
+  }
+
+  const uniqueGameIds = Array.from(new Set(parsed.data.gameIds));
+  const scheduledIso = new Date(parsed.data.scheduledAt).toISOString();
+
+  const { data: table, error: tableError } = await supabase
+    .from("game_tables")
+    .insert({
+      host_id: user.id,
+      title: parsed.data.title,
+      description: parsed.data.description || null,
+      scheduled_at: scheduledIso,
+      estimated_duration_minutes: parsed.data.estimatedDurationMinutes ?? null,
+      max_players: parsed.data.maxPlayers,
+      difficulty: parsed.data.difficulty,
+      neighborhood: parsed.data.neighborhood,
+      full_address: parsed.data.fullAddress,
+      status: "open",
+    })
+    .select(GAME_TABLE_SAFE_COLUMNS)
+    .single();
+
+  if (tableError || !table) {
+    return {
+      success: false,
+      error:
+        tableError?.message ?? "Não foi possível criar a mesa no momento.",
+    };
+  }
+
+  const tableGamesPayload = uniqueGameIds.map((gameId) => ({
+    table_id: table.id,
+    game_id: gameId,
+  }));
+
+  const { error: gamesError } = await supabase
+    .from("table_games")
+    .insert(tableGamesPayload);
+
+  if (gamesError) {
+    await supabase.from("game_tables").delete().eq("id", table.id);
+    return {
+      success: false,
+      error: "Não foi possível vincular os jogos selecionados à mesa.",
+    };
+  }
+
+  revalidatePath("/mesas");
+  revalidatePath("/");
+
+  return { success: true, data: { id: table.id } };
+}
+
+export async function requestJoinTableAction(
+  tableId: string,
+  message?: string
+): Promise<ActionResult> {
+  const parsed = requestJoinSchema.safeParse({ tableId, message });
+  if (!parsed.success) {
+    return {
+      success: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        "Dados inválidos para solicitar vaga.",
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      success: false,
+      error: "Você precisa estar logado para solicitar uma vaga.",
+    };
+  }
+
+  const { data: table, error: tableError } = await supabase
+    .from("game_tables")
+    .select(GAME_TABLE_SAFE_COLUMNS)
+    .eq("id", parsed.data.tableId)
+    .maybeSingle();
+
+  if (tableError || !table) {
+    return {
+      success: false,
+      error: "Mesa não encontrada.",
+    };
+  }
+
+  if (table.host_id === user.id) {
+    return {
+      success: false,
+      error: "Você é o anfitrião desta mesa e já tem vaga garantida.",
+    };
+  }
+
+  if (table.status !== "open") {
+    return {
+      success: false,
+      error: "Esta mesa não está mais aberta para novas solicitações.",
+    };
+  }
+
+  const { data: existingParticipant } = await supabase
+    .from("table_participants")
+    .select("id, status")
+    .eq("table_id", parsed.data.tableId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (existingParticipant) {
+    if (existingParticipant.status === "approved") {
+      return {
+        success: false,
+        error: "Sua vaga já está confirmada nesta mesa.",
+      };
+    }
+    if (existingParticipant.status === "pending") {
+      return {
+        success: false,
+        error: "Você já enviou uma solicitação para esta mesa.",
+      };
+    }
+    return {
+      success: false,
+      error: "Sua solicitação anterior foi recusada pelo anfitrião.",
+    };
+  }
+
+  const { count: approvedCount } = await supabase
+    .from("table_participants")
+    .select("id", { count: "exact", head: true })
+    .eq("table_id", parsed.data.tableId)
+    .eq("status", "approved");
+
+  if ((approvedCount ?? 0) + 1 >= table.max_players) {
+    return {
+      success: false,
+      error: "Esta mesa já atingiu o limite máximo de jogadores.",
+    };
+  }
+
+  const { error: insertError } = await supabase
+    .from("table_participants")
+    .insert({
+      table_id: parsed.data.tableId,
+      user_id: user.id,
+      status: "pending",
+      message: parsed.data.message || null,
+    });
+
+  if (insertError) {
+    return {
+      success: false,
+      error:
+        insertError.message ??
+        "Não foi possível enviar sua solicitação de vaga.",
+    };
+  }
+
+  revalidatePath(`/mesas/${parsed.data.tableId}`);
+  revalidatePath("/mesas");
+
+  return { success: true };
+}
+
+export async function cancelJoinRequestAction(
+  tableId: string
+): Promise<ActionResult> {
+  const idCheck = z.string().uuid("Mesa inválida.").safeParse(tableId);
+  if (!idCheck.success) {
+    return {
+      success: false,
+      error: idCheck.error.issues[0]?.message ?? "Mesa inválida.",
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      success: false,
+      error: "Você precisa estar logado para cancelar sua participação.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("table_participants")
+    .delete()
+    .eq("table_id", idCheck.data)
+    .eq("user_id", user.id);
+
+  if (error) {
+    return {
+      success: false,
+      error:
+        error.message ?? "Não foi possível cancelar sua solicitação de vaga.",
+    };
+  }
+
+  revalidatePath(`/mesas/${idCheck.data}`);
+  revalidatePath("/mesas");
+
+  return { success: true };
+}
+
+export async function updateParticipantStatusAction(
+  tableId: string,
+  participantId: string,
+  status: Extract<ParticipantStatus, "approved" | "rejected">
+): Promise<ActionResult> {
+  const parsed = updateParticipantSchema.safeParse({
+    tableId,
+    participantId,
+    status,
+  });
+  if (!parsed.success) {
+    return {
+      success: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        "Dados inválidos para atualizar participante.",
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      success: false,
+      error: "Você precisa estar logado para gerenciar participantes.",
+    };
+  }
+
+  const { data: table, error: tableError } = await supabase
+    .from("game_tables")
+    .select(GAME_TABLE_SAFE_COLUMNS)
+    .eq("id", parsed.data.tableId)
+    .maybeSingle();
+
+  if (tableError || !table) {
+    return {
+      success: false,
+      error: "Mesa não encontrada.",
+    };
+  }
+
+  if (table.host_id !== user.id) {
+    return {
+      success: false,
+      error: "Apenas o anfitrião da mesa pode aprovar ou recusar jogadores.",
+    };
+  }
+
+  const { data: targetParticipant } = await supabase
+    .from("table_participants")
+    .select("id, status")
+    .eq("id", parsed.data.participantId)
+    .eq("table_id", parsed.data.tableId)
+    .maybeSingle();
+
+  if (!targetParticipant) {
+    return {
+      success: false,
+      error: "Solicitação de participação não encontrada.",
+    };
+  }
+
+  if (
+    parsed.data.status === "approved" &&
+    targetParticipant.status !== "approved"
+  ) {
+    const { count: currentApprovedCount } = await supabase
+      .from("table_participants")
+      .select("id", { count: "exact", head: true })
+      .eq("table_id", parsed.data.tableId)
+      .eq("status", "approved");
+
+    if ((currentApprovedCount ?? 0) + 1 >= table.max_players) {
+      return {
+        success: false,
+        error: "A mesa já atingiu o número máximo de jogadores confirmados.",
+      };
+    }
+  }
+
+  const { error: updateError } = await supabase
+    .from("table_participants")
+    .update({ status: parsed.data.status })
+    .eq("id", parsed.data.participantId)
+    .eq("table_id", parsed.data.tableId);
+
+  if (updateError) {
+    return {
+      success: false,
+      error:
+        updateError.message ?? "Não foi possível atualizar o participante.",
+    };
+  }
+
+  const { count: newApprovedCount } = await supabase
+    .from("table_participants")
+    .select("id", { count: "exact", head: true })
+    .eq("table_id", parsed.data.tableId)
+    .eq("status", "approved");
+
+  const occupiedSeats = (newApprovedCount ?? 0) + 1;
+
+  if (
+    parsed.data.status === "approved" &&
+    occupiedSeats >= table.max_players &&
+    table.status === "open"
+  ) {
+    await supabase
+      .from("game_tables")
+      .update({ status: "full" })
+      .eq("id", parsed.data.tableId)
+      .eq("host_id", user.id);
+  } else if (
+    parsed.data.status === "rejected" &&
+    occupiedSeats < table.max_players &&
+    table.status === "full"
+  ) {
+    await supabase
+      .from("game_tables")
+      .update({ status: "open" })
+      .eq("id", parsed.data.tableId)
+      .eq("host_id", user.id);
+  }
+
+  revalidatePath(`/mesas/${parsed.data.tableId}`);
+  revalidatePath("/mesas");
+
+  return { success: true };
+}
+
+export async function updateTableStatusAction(
+  tableId: string,
+  status: TableStatus
+): Promise<ActionResult> {
+  const parsed = updateTableStatusSchema.safeParse({ tableId, status });
+  if (!parsed.success) {
+    return {
+      success: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        "Dados inválidos para alterar o status da mesa.",
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      success: false,
+      error: "Você precisa estar logado para alterar o status da mesa.",
+    };
+  }
+
+  const { data: table, error: tableError } = await supabase
+    .from("game_tables")
+    .select(GAME_TABLE_SAFE_COLUMNS)
+    .eq("id", parsed.data.tableId)
+    .maybeSingle();
+
+  if (tableError || !table) {
+    return {
+      success: false,
+      error: "Mesa não encontrada.",
+    };
+  }
+
+  if (table.host_id !== user.id) {
+    return {
+      success: false,
+      error: "Apenas o anfitrião pode alterar o status desta mesa.",
+    };
+  }
+
+  const { error: updateError } = await supabase
+    .from("game_tables")
+    .update({ status: parsed.data.status })
+    .eq("id", parsed.data.tableId)
+    .eq("host_id", user.id);
+
+  if (updateError) {
+    return {
+      success: false,
+      error:
+        updateError.message ?? "Não foi possível atualizar o status da mesa.",
+    };
+  }
+
+  revalidatePath(`/mesas/${parsed.data.tableId}`);
+  revalidatePath("/mesas");
+  revalidatePath("/");
+
+  return { success: true };
+}
+
+export async function sendTableMessageAction(
+  tableId: string,
+  content: string
+): Promise<ActionResult<Message>> {
+  const parsed = sendMessageSchema.safeParse({ tableId, content });
+  if (!parsed.success) {
+    return {
+      success: false,
+      error:
+        parsed.error.issues[0]?.message ?? "Mensagem inválida para envio.",
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      success: false,
+      error: "Você precisa estar logado para enviar mensagens.",
+    };
+  }
+
+  const { data: table } = await supabase
+    .from("game_tables")
+    .select(GAME_TABLE_SAFE_COLUMNS)
+    .eq("id", parsed.data.tableId)
+    .maybeSingle();
+
+  if (!table) {
+    return {
+      success: false,
+      error: "Mesa não encontrada.",
+    };
+  }
+
+  if (table.host_id !== user.id) {
+    const { data: participant } = await supabase
+      .from("table_participants")
+      .select("id, status")
+      .eq("table_id", parsed.data.tableId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (participant?.status !== "approved") {
+      return {
+        success: false,
+        error:
+          "Apenas o anfitrião e jogadores aprovados podem enviar mensagens nesta mesa.",
+      };
+    }
+  }
+
+  const { data: insertedMessage, error: insertError } = await supabase
+    .from("messages")
+    .insert({
+      sender_id: user.id,
+      table_id: parsed.data.tableId,
+      content: parsed.data.content,
+    })
+    .select("*")
+    .single();
+
+  if (insertError || !insertedMessage) {
+    return {
+      success: false,
+      error:
+        insertError?.message ??
+        "Não foi possível enviar sua mensagem no momento.",
+    };
+  }
+
+  return { success: true, data: insertedMessage };
+}
