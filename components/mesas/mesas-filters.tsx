@@ -6,7 +6,7 @@ import { Filter, Search, X } from "lucide-react";
 import {
   DIFFICULTY_LABELS,
   DIFFICULTY_OPTIONS,
-  MANAUS_NEIGHBORHOODS,
+  MANAUS_ZONES_AND_NEIGHBORHOODS,
 } from "@/lib/constants/manaus";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,9 @@ import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -150,11 +152,24 @@ export function MesasFilters({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos os bairros</SelectItem>
-              {MANAUS_NEIGHBORHOODS.map((bairro) => (
-                <SelectItem key={bairro} value={bairro}>
-                  {bairro}
-                </SelectItem>
+              {MANAUS_ZONES_AND_NEIGHBORHOODS.map((group) => (
+                <SelectGroup key={group.zone}>
+                  <SelectLabel className="text-xs font-semibold text-primary">
+                    {group.zone}
+                  </SelectLabel>
+                  {group.neighborhoods.map((bairro) => (
+                    <SelectItem key={bairro} value={bairro}>
+                      {bairro}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               ))}
+              <SelectGroup>
+                <SelectLabel className="text-xs font-semibold text-primary">
+                  Outros
+                </SelectLabel>
+                <SelectItem value="Outros">Outros</SelectItem>
+              </SelectGroup>
             </SelectContent>
           </Select>
 

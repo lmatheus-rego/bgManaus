@@ -4,65 +4,91 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
   GAME_TABLE_SAFE_COLUMNS,
-  MANAUS_NEIGHBORHOODS,
+  getNeighborhoodCoords,
+  isValidManausNeighborhood,
+  normalizeNeighborhood,
 } from "@/lib/constants/manaus";
 import { createClient } from "@/lib/supabase/server";
 import type {
   ActionResult,
+  AddressVisibility,
   Message,
   ParticipantStatus,
   TableDifficulty,
   TableStatus,
 } from "@/types/database";
 
-const createTableSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(3, "O título da mesa deve ter pelo menos 3 caracteres.")
-    .max(120, "O título da mesa deve ter no máximo 120 caracteres."),
-  description: z
-    .string()
-    .trim()
-    .max(2000, "A descrição deve ter no máximo 2000 caracteres.")
-    .optional(),
-  scheduledAt: z
-    .string()
-    .trim()
-    .min(1, "Informe a data e o horário da mesa.")
-    .refine((value) => !Number.isNaN(new Date(value).getTime()), {
-      message: "Data e horário inválidos.",
-    })
-    .refine((value) => new Date(value).getTime() > Date.now() - 60_000, {
-      message: "Escolha uma data e horário futuros para a mesa.",
+const createTableSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(3, "O título da mesa deve ter pelo menos 3 caracteres.")
+      .max(120, "O título da mesa deve ter no máximo 120 caracteres."),
+    description: z
+      .string()
+      .trim()
+      .max(2000, "A descrição deve ter no máximo 2000 caracteres.")
+      .optional(),
+    scheduledAt: z
+      .string()
+      .trim()
+      .min(1, "Informe a data e o horário da mesa.")
+      .refine((value) => !Number.isNaN(new Date(value).getTime()), {
+        message: "Data e horário inválidos.",
+      })
+      .refine((value) => new Date(value).getTime() > Date.now() - 60_000, {
+        message: "Escolha uma data e horário futuros para a mesa.",
+      }),
+    estimatedDurationMinutes: z
+      .number()
+      .int("A duração estimada deve ser um número inteiro de minutos.")
+      .min(15, "A duração mínima estimada é de 15 minutos.")
+      .max(1440, "A duração máxima estimada é de 1440 minutos.")
+      .nullable()
+      .optional(),
+    maxPlayers: z
+      .number()
+      .int("O número de vagas deve ser inteiro.")
+      .min(2, "A mesa precisa ter no mínimo 2 vagas (incluindo o anfitrião).")
+      .max(30, "O máximo permitido é de 30 vagas por mesa."),
+    difficulty: z.enum(["light", "medium", "heavy"], {
+      message: "Selecione uma dificuldade válida.",
     }),
-  estimatedDurationMinutes: z
-    .number()
-    .int("A duração estimada deve ser um número inteiro de minutos.")
-    .min(15, "A duração mínima estimada é de 15 minutos.")
-    .max(1440, "A duração máxima estimada é de 1440 minutos.")
-    .nullable()
-    .optional(),
-  maxPlayers: z
-    .number()
-    .int("O número de vagas deve ser inteiro.")
-    .min(2, "A mesa precisa ter no mínimo 2 vagas (incluindo o anfitrião).")
-    .max(30, "O máximo permitido é de 30 vagas por mesa."),
-  difficulty: z.enum(["light", "medium", "heavy"], {
-    message: "Selecione uma dificuldade válida.",
-  }),
-  neighborhood: z.enum(MANAUS_NEIGHBORHOODS, {
-    message: "Selecione um bairro válido de Manaus.",
-  }),
-  fullAddress: z
-    .string()
-    .trim()
-    .min(5, "Informe o endereço completo da mesa (mínimo 5 caracteres).")
-    .max(300, "O endereço deve ter no máximo 300 caracteres."),
-  gameIds: z
-    .array(z.string().uuid("Identificador de jogo inválido."))
-    .min(1, "Selecione pelo menos 1 jogo para a mesa."),
-});
+    neighborhood: z
+      .string()
+      .trim()
+      .refine((value) => isValidManausNeighborhood(value), {
+        message: "Selecione um bairro válido de Manaus.",
+      }),
+    addressVisibility: z
+      .enum(["public", "approved", "neighborhood_only"], {
+        message: "Selecione uma opção válida de privacidade do endereço.",
+      })
+      .default("approved"),
+    fullAddress: z
+      .string()
+      .trim()
+      .max(300, "O endereço deve ter no máximo 300 caracteres.")
+      .optional()
+      .nullable(),
+    gameIds: z
+      .array(z.string().uuid("Identificador de jogo inválido."))
+      .min(1, "Selecione pelo menos 1 jogo para a mesa."),
+  })
+  .superRefine((data, ctx) => {
+    if (data.addressVisibility !== "neighborhood_only") {
+      const address = (data.fullAddress ?? "").trim();
+      if (address.length < 5) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["fullAddress"],
+          message:
+            "Informe o endereço completo da mesa (mínimo 5 caracteres).",
+        });
+      }
+    }
+  });
 
 const requestJoinSchema = z.object({
   tableId: z.string().uuid("Mesa inválida."),
@@ -105,7 +131,8 @@ export interface CreateTableInput {
   maxPlayers: number;
   difficulty: TableDifficulty;
   neighborhood: string;
-  fullAddress: string;
+  addressVisibility?: AddressVisibility;
+  fullAddress?: string | null;
   gameIds: string[];
 }
 
@@ -136,6 +163,16 @@ export async function createTableAction(
 
   const uniqueGameIds = Array.from(new Set(parsed.data.gameIds));
   const scheduledIso = new Date(parsed.data.scheduledAt).toISOString();
+  const normalizedNeighborhood = normalizeNeighborhood(parsed.data.neighborhood);
+  const coords = getNeighborhoodCoords(normalizedNeighborhood);
+  const addressVisibility: AddressVisibility = parsed.data.addressVisibility;
+  const trimmedAddress = (parsed.data.fullAddress ?? "").trim();
+  const fullAddressToSave =
+    addressVisibility === "neighborhood_only"
+      ? trimmedAddress || null
+      : trimmedAddress;
+  const publicAddressToSave =
+    addressVisibility === "public" ? trimmedAddress : null;
 
   const { data: table, error: tableError } = await supabase
     .from("game_tables")
@@ -147,8 +184,12 @@ export async function createTableAction(
       estimated_duration_minutes: parsed.data.estimatedDurationMinutes ?? null,
       max_players: parsed.data.maxPlayers,
       difficulty: parsed.data.difficulty,
-      neighborhood: parsed.data.neighborhood,
-      full_address: parsed.data.fullAddress,
+      neighborhood: normalizedNeighborhood,
+      address_visibility: addressVisibility,
+      full_address: fullAddressToSave,
+      public_address: publicAddressToSave,
+      latitude: coords.lat,
+      longitude: coords.lng,
       status: "open",
     })
     .select(GAME_TABLE_SAFE_COLUMNS)

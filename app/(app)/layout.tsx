@@ -1,6 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/layout/app-shell";
-import type { Profile } from "@/types/database";
+import { getCurrentUserAndProfile } from "@/lib/supabase/profile";
 
 export const dynamic = "force-dynamic";
 
@@ -9,38 +8,14 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  let profile: Profile | null = null;
-  let isAuthenticated = false;
-
-  const hasSupabaseEnv = Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  );
-
-  if (hasSupabaseEnv) {
-    try {
-      const supabase = await createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (user) {
-        isAuthenticated = true;
-        const { data } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", user.id)
-          .maybeSingle();
-
-        profile = data;
-      }
-    } catch {
-      // Falha silenciosa para manter navegação pública funcional
-    }
-  }
+  const { user, profile } = await getCurrentUserAndProfile();
 
   return (
-    <AppShell profile={profile} isAuthenticated={isAuthenticated}>
+    <AppShell
+      profile={profile}
+      isAuthenticated={Boolean(user)}
+      fallbackEmail={user?.email ?? null}
+    >
       {children}
     </AppShell>
   );

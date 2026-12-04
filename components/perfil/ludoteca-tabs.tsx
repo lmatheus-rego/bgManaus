@@ -293,9 +293,9 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
 
                 {/* Detalhes do anúncio no Bazar */}
                 {item.listing_type !== "none" && (
-                  <div className="rounded-lg border border-amber-500/30 bg-amber-50/70 p-2.5 text-xs dark:bg-amber-950/20">
+                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Badge className="bg-amber-600 text-white hover:bg-amber-600">
+                      <Badge className="bg-amber-500 text-stone-950 hover:bg-amber-500">
                         {LISTING_TYPE_LABELS[item.listing_type]}
                       </Badge>
                       {(item.listing_type === "sale" ||
@@ -395,7 +395,7 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
                         className={cn(
                           "gap-1",
                           item.is_favorite &&
-                            "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                            "border-rose-500/40 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25"
                         )}
                         title="Alternar Favorito"
                       >

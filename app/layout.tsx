@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Geist_Mono } from "next/font/google";
+import { NavigationProgress } from "@/components/layout/navigation-progress";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -15,11 +17,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "BG Manaus — Comunidade de Board Games de Manaus/AM",
+    default: "BG Manaus — Comunidade de Board Games & LABG",
     template: "%s | BG Manaus",
   },
   description:
-    "Encontre mesas presenciais, negocie jogos no bazar manauara, acompanhe o ranking mensal e anual e participe dos eventos da comunidade de jogos de tabuleiro de Manaus/AM.",
+    "Portal da comunidade de board games de Manaus/AM: mesas presenciais com mapa, bazar manauara, ranking oficial da LABG, lugares para jogar e eventos.",
 };
 
 export default function RootLayout({
@@ -28,12 +30,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" className="dark">
       <body
         className={`${plusJakarta.variable} ${geistMono.variable} min-h-screen bg-background font-sans text-foreground antialiased`}
       >
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
         {children}
-        <Toaster richColors position="top-right" />
+        <Toaster theme="dark" richColors position="top-right" />
       </body>
     </html>
   );

@@ -12,6 +12,7 @@ import {
 import { createEventAction } from "@/actions/competicoes";
 import { MANAUS_NEIGHBORHOODS } from "@/lib/constants/manaus";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { optimizeImageToWebP } from "@/lib/utils/image-optimizer";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -128,14 +129,19 @@ export function CreateEventDialog({
         }
 
         const supabase = createClient();
-        const safeName = sanitizeFileName(bannerFile.name);
+        const optimizedBanner = await optimizeImageToWebP(bannerFile, {
+          maxDimension: 1200,
+          quality: 0.82,
+        });
+        const safeName = sanitizeFileName(optimizedBanner.name);
         const filePath = `${currentUserId}/${Date.now()}-${safeName}`;
 
         const { error: uploadError } = await supabase.storage
           .from("event-banners")
-          .upload(filePath, bannerFile, {
+          .upload(filePath, optimizedBanner, {
             cacheControl: "3600",
             upsert: false,
+            contentType: optimizedBanner.type,
           });
 
         if (uploadError) {

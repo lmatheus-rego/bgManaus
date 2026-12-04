@@ -1,40 +1,24 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import {
+  getCurrentUserAndProfile,
+  getMyPrivateAddress,
+} from "@/lib/supabase/profile";
 import { CreateTableForm } from "@/components/mesas/create-table-form";
 import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
 export default async function NovaMesaPage() {
-  const hasSupabaseEnv = Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  );
+  const { user, profile } = await getCurrentUserAndProfile();
 
-  let defaultNeighborhood: string | undefined;
-
-  if (hasSupabaseEnv) {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      redirect("/login?redirect=/mesas/nova");
-    }
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("neighborhood")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    defaultNeighborhood = profile?.neighborhood ?? undefined;
-  } else {
+  if (!user) {
     redirect("/login?redirect=/mesas/nova");
   }
+
+  const defaultAddress = await getMyPrivateAddress(user.id);
+  const defaultNeighborhood = profile?.neighborhood ?? undefined;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -55,11 +39,14 @@ export default async function NovaMesaPage() {
         </h1>
         <p className="text-sm text-muted-foreground">
           Convide outros jogadores de Manaus para uma partida. Você controla
-          quem participa e só os aprovados veem o endereço exato.
+          quem participa e escolhe o nível de privacidade do local.
         </p>
       </div>
 
-      <CreateTableForm defaultNeighborhood={defaultNeighborhood} />
+      <CreateTableForm
+        defaultNeighborhood={defaultNeighborhood}
+        defaultAddress={defaultAddress}
+      />
     </div>
   );
 }

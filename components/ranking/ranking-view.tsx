@@ -27,6 +27,7 @@ import type {
   MonthlyIndividualRanking,
   MonthlyTeamRanking,
 } from "@/types/database";
+import { PlayerAvatar } from "@/components/layout/player-avatar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -74,15 +75,15 @@ const COMPETITION_STATUS_META: Record<
 > = {
   upcoming: {
     label: "Em breve",
-    className: "border-border bg-muted text-muted-foreground",
+    className: "border-border bg-muted/60 text-muted-foreground",
   },
   active: {
     label: "Em andamento",
-    className: "border-emerald-600/30 bg-emerald-50 text-emerald-800",
+    className: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
   },
   finished: {
     label: "Finalizada",
-    className: "border-amber-500/40 bg-amber-50 text-amber-800",
+    className: "border-amber-500/40 bg-amber-500/15 text-amber-300",
   },
 };
 
@@ -99,7 +100,7 @@ function getInitials(label: string) {
 function PodiumRankBadge({ position }: { position: number }) {
   if (position === 1) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-white shadow-xs">
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-amber-950 shadow-xs">
         <Crown className="size-3.5" />
         1º Lugar
       </span>
@@ -107,14 +108,14 @@ function PodiumRankBadge({ position }: { position: number }) {
   }
   if (position === 2) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-slate-500 px-2.5 py-0.5 text-xs font-bold text-white shadow-xs">
+      <span className="inline-flex items-center gap-1 rounded-full bg-slate-300 px-2.5 py-0.5 text-xs font-bold text-slate-950 shadow-xs">
         <Medal className="size-3.5" />
         2º Lugar
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-800 px-2.5 py-0.5 text-xs font-bold text-white shadow-xs">
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-700 px-2.5 py-0.5 text-xs font-bold text-amber-50 shadow-xs">
       <Award className="size-3.5" />
       3º Lugar
     </span>
@@ -180,10 +181,10 @@ export function RankingView({
           const visualPos = slotIndex + 1;
           const cardTheme =
             visualPos === 1
-              ? "border-amber-400/70 bg-gradient-to-b from-amber-50/90 to-card ring-amber-400/30"
+              ? "border-amber-500/50 bg-gradient-to-b from-amber-500/15 via-card to-card ring-1 ring-amber-500/25"
               : visualPos === 2
-                ? "border-slate-300 bg-gradient-to-b from-slate-50/90 to-card"
-                : "border-orange-300/70 bg-gradient-to-b from-orange-50/70 to-card";
+                ? "border-slate-400/40 bg-gradient-to-b from-slate-400/15 via-card to-card"
+                : "border-amber-700/50 bg-gradient-to-b from-amber-700/15 via-card to-card";
 
           return (
             <Card
@@ -201,25 +202,19 @@ export function RankingView({
                   href={`/perfil/${item.username}`}
                   className="group flex flex-col items-center gap-2"
                 >
-                  <Avatar
+                  <PlayerAvatar
+                    name={displayName}
+                    avatarUrl={item.avatar_url}
                     size="lg"
                     className={cn(
-                      "ring-2 ring-offset-2",
+                      "ring-2 ring-offset-2 ring-offset-background",
                       visualPos === 1
-                        ? "size-16 ring-amber-500"
+                        ? "size-16 ring-amber-400"
                         : visualPos === 2
-                          ? "size-14 ring-slate-400"
-                          : "size-14 ring-amber-700"
+                          ? "size-14 ring-slate-300"
+                          : "size-14 ring-amber-600"
                     )}
-                  >
-                    <AvatarImage
-                      src={item.avatar_url ?? undefined}
-                      alt={displayName}
-                    />
-                    <AvatarFallback className="bg-primary/10 text-base font-bold text-primary">
-                      {getInitials(displayName)}
-                    </AvatarFallback>
-                  </Avatar>
+                  />
 
                   <div>
                     <p className="text-base font-bold text-foreground group-hover:text-primary group-hover:underline">
@@ -293,10 +288,10 @@ export function RankingView({
           const visualPos = slotIndex + 1;
           const cardTheme =
             visualPos === 1
-              ? "border-amber-400/70 bg-gradient-to-b from-amber-50/90 to-card ring-amber-400/30"
+              ? "border-amber-500/50 bg-gradient-to-b from-amber-500/15 via-card to-card ring-1 ring-amber-500/25"
               : visualPos === 2
-                ? "border-slate-300 bg-gradient-to-b from-slate-50/90 to-card"
-                : "border-orange-300/70 bg-gradient-to-b from-orange-50/70 to-card";
+                ? "border-slate-400/40 bg-gradient-to-b from-slate-400/15 via-card to-card"
+                : "border-amber-700/50 bg-gradient-to-b from-amber-700/15 via-card to-card";
 
           return (
             <Card
@@ -313,12 +308,12 @@ export function RankingView({
                 <Avatar
                   size="lg"
                   className={cn(
-                    "ring-2 ring-offset-2",
+                    "ring-2 ring-offset-2 ring-offset-background",
                     visualPos === 1
-                      ? "size-16 ring-amber-500"
+                      ? "size-16 ring-amber-400"
                       : visualPos === 2
-                        ? "size-14 ring-slate-400"
-                        : "size-14 ring-amber-700"
+                        ? "size-14 ring-slate-300"
+                        : "size-14 ring-amber-600"
                   )}
                 >
                   <AvatarImage
@@ -397,17 +392,25 @@ export function RankingView({
       {/* Cabeçalho */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <div className="flex items-start gap-3">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-amber-500/35 bg-amber-500/15 text-amber-300">
               <Trophy className="size-5" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                Ranking BG Manaus
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                Pontuação mensal dos torneios e classificação geral da temporada{" "}
-                {selectedYear}.
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                  Ranking Oficial da LABG
+                </h1>
+                <Badge
+                  variant="outline"
+                  className="border-amber-500/40 bg-amber-500/15 text-[11px] font-semibold text-amber-300"
+                >
+                  Liga Amazonense de Board Game
+                </Badge>
+              </div>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Pontuação das etapas mensais e classificação geral da temporada{" "}
+                {selectedYear} (Premiação de Fim de Ano).
               </p>
             </div>
           </div>
@@ -458,7 +461,7 @@ export function RankingView({
               className={cn(
                 "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all sm:flex-initial",
                 periodMode === "annual"
-                  ? "bg-amber-500 text-white shadow-xs"
+                  ? "bg-amber-500 font-semibold text-amber-950 shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -514,18 +517,19 @@ export function RankingView({
 
       {/* Banner explicativo da Temporada Anual */}
       {periodMode === "annual" && (
-        <div className="flex flex-col gap-3 rounded-xl border border-amber-500/40 bg-gradient-to-r from-amber-50 via-amber-50/70 to-emerald-50/70 p-4 sm:flex-row sm:items-center">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
+        <div className="flex flex-col gap-3 rounded-xl border border-amber-500/40 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-emerald-500/15 p-4 sm:flex-row sm:items-center">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-amber-500/40 bg-amber-500/20 text-amber-300 shadow-xs">
             <Crown className="size-6" />
           </div>
           <div className="space-y-0.5">
-            <h2 className="text-sm font-bold text-amber-950 sm:text-base">
-              Temporada {selectedYear} — Premiação de Fim de Ano
+            <h2 className="text-sm font-bold text-amber-200 sm:text-base">
+              Temporada {selectedYear} LABG — Premiação de Fim de Ano
             </h2>
-            <p className="text-xs leading-relaxed text-amber-900/90 sm:text-sm">
+            <p className="text-xs leading-relaxed text-amber-100/80 sm:text-sm">
               A soma automática dos pontos conquistados em todas as etapas
-              mensais de {selectedYear} define os campeões gerais da temporada
-              manauara para a premiação de encerramento do ano.
+              mensais de {selectedYear} da Liga Amazonense de Board Game define
+              os campeões gerais da temporada manauara para a premiação de
+              encerramento do ano.
             </p>
           </div>
         </div>
@@ -621,11 +625,11 @@ export function RankingView({
                                   className={cn(
                                     "inline-flex size-7 items-center justify-center rounded-full text-xs font-bold",
                                     row.rank_position === 1 &&
-                                      "bg-amber-500 text-white",
+                                      "bg-amber-500 text-amber-950",
                                     row.rank_position === 2 &&
-                                      "bg-slate-400 text-white",
+                                      "bg-slate-300 text-slate-950",
                                     row.rank_position === 3 &&
-                                      "bg-amber-800 text-white",
+                                      "bg-amber-700 text-amber-50",
                                     !isTop3 && "bg-muted text-muted-foreground"
                                   )}
                                 >
@@ -637,15 +641,11 @@ export function RankingView({
                                   href={`/perfil/${row.username}`}
                                   className="group flex items-center gap-3"
                                 >
-                                  <Avatar size="default">
-                                    <AvatarImage
-                                      src={row.avatar_url ?? undefined}
-                                      alt={displayName}
-                                    />
-                                    <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
-                                      {getInitials(displayName)}
-                                    </AvatarFallback>
-                                  </Avatar>
+                                  <PlayerAvatar
+                                    name={displayName}
+                                    avatarUrl={row.avatar_url}
+                                    size="default"
+                                  />
                                   <div className="min-w-0">
                                     <p className="truncate font-medium text-foreground group-hover:text-primary group-hover:underline">
                                       {displayName}
@@ -669,7 +669,7 @@ export function RankingView({
                                 {row.wins > 0 ? (
                                   <Badge
                                     variant="outline"
-                                    className="border-amber-500/40 bg-amber-50 text-amber-800"
+                                    className="border-amber-500/40 bg-amber-500/15 text-amber-300"
                                   >
                                     {row.wins}
                                   </Badge>
@@ -781,11 +781,11 @@ export function RankingView({
                                   className={cn(
                                     "inline-flex size-7 items-center justify-center rounded-full text-xs font-bold",
                                     row.rank_position === 1 &&
-                                      "bg-amber-500 text-white",
+                                      "bg-amber-500 text-amber-950",
                                     row.rank_position === 2 &&
-                                      "bg-slate-400 text-white",
+                                      "bg-slate-300 text-slate-950",
                                     row.rank_position === 3 &&
-                                      "bg-amber-800 text-white",
+                                      "bg-amber-700 text-amber-50",
                                     !isTop3 && "bg-muted text-muted-foreground"
                                   )}
                                 >
@@ -833,7 +833,7 @@ export function RankingView({
                                 {row.wins > 0 ? (
                                   <Badge
                                     variant="outline"
-                                    className="border-amber-500/40 bg-amber-50 text-amber-800"
+                                    className="border-amber-500/40 bg-amber-500/15 text-amber-300"
                                   >
                                     {row.wins}
                                   </Badge>
@@ -869,10 +869,11 @@ export function RankingView({
             <div>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Calendar className="size-4 text-primary" />
-                Competições de {selectedMonthLabel} de {selectedYear}
+                Etapas Oficiais LABG — {selectedMonthLabel} de {selectedYear}
               </CardTitle>
               <CardDescription>
-                Etapas oficiais contabilizadas no ranking mensal e anual.
+                Torneios oficiais da Liga Amazonense de Board Game
+                contabilizados no ranking mensal e anual.
               </CardDescription>
             </div>
             <Badge variant="secondary">
@@ -994,7 +995,7 @@ export function RankingView({
                       >
                         @{m.profile?.username ?? "jogador"}
                         {m.user_id === team.captain_id && (
-                          <Crown className="size-2.5 text-amber-600" />
+                          <Crown className="size-2.5 text-amber-400" />
                         )}
                       </Link>
                     ))}

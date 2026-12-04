@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { loadProfileDetails } from "@/components/perfil/load-profile-data";
 import { ProfileView } from "@/components/perfil/profile-view";
+import {
+  getCurrentUserAndProfile,
+  getMyPrivateAddress,
+} from "@/lib/supabase/profile";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -38,13 +42,13 @@ export default async function PublicProfilePage({
 
   const supabase = await createClient();
 
-  const [{ data: profile }, { data: authData }] = await Promise.all([
+  const [{ data: profile }, currentAuth] = await Promise.all([
     supabase
       .from("profiles")
       .select("*")
       .eq("username", cleanUsername)
       .maybeSingle(),
-    supabase.auth.getUser(),
+    getCurrentUserAndProfile(),
   ]);
 
   if (!profile) {
@@ -52,9 +56,12 @@ export default async function PublicProfilePage({
   }
 
   const isOwnProfile = Boolean(
-    authData.user && authData.user.id === profile.id
+    currentAuth.user && currentAuth.user.id === profile.id
   );
-  const details = await loadProfileDetails(profile.id);
+  const [details, defaultAddress] = await Promise.all([
+    loadProfileDetails(profile.id),
+    isOwnProfile ? getMyPrivateAddress(profile.id) : Promise.resolve(null),
+  ]);
 
   return (
     <ProfileView
@@ -64,6 +71,7 @@ export default async function PublicProfilePage({
       annualRanking={details.annualRanking}
       currentYear={details.currentYear}
       isOwnProfile={isOwnProfile}
+      defaultAddress={defaultAddress}
     />
   );
 }

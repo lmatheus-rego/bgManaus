@@ -1,23 +1,25 @@
-# GEMINI.md — Contrato de Arquitetura BG Manaus
+# GEMINI.md — Contrato de Arquitetura BG Manaus × LABG
 
-Aplicação web da comunidade de **Board Games de Manaus/AM**, construída com **Next.js 15 (App Router)**, **TypeScript estrito**, **Tailwind CSS v4**, **shadcn/ui (Base UI)** e **Supabase** (Auth, PostgreSQL, Realtime e Storage), pronta para deploy na **Vercel**.
+Portal web da comunidade de **Board Games de Manaus/AM** e da **LABG (Liga Amazonense de Board Game)**, construído com **Next.js 15 (App Router)**, **TypeScript estrito**, **Tailwind CSS v4**, **shadcn/ui (Base UI)**, **Leaflet** e **Supabase** (Auth, PostgreSQL, Realtime e Storage), pronto para deploy na **Vercel**.
 
 ---
 
-## 1. Idioma, Tema e Identidade Visual
+## 1. Idioma, Tema e Identidade Visual Regional
 
 - **Idioma obrigatório:** 100% da interface do usuário, labels, placeholders, toasts, mensagens de erro e validações devem estar em **Português do Brasil (PT-BR)**.
-- **Paleta Temática (Amazônia & Tabuleiro):**
-  - Primária (Amazônia Emerald): `#0F5132` (`--primary`)
-  - Secundária / Destaque (Âmbar Dourado): `#D97706` (`--accent` / `--chart-2`)
-  - Superfície Principal: `#FAFAF8` (`--background`)
-  - Cards e Popovers: `#FFFFFF` (`--card`)
-  - Bordas: `#E7E5E4` (`--border`)
-- **Bairros de Manaus:** Sempre importe `MANAUS_NEIGHBORHOODS` de `@/lib/constants/manaus`. Nunca duplique a lista de bairros.
+- **Paleta Temática Escura Regional (Rio Negro, Floresta Amazônica & Ouro Solimões):**
+  - Fundo principal: `#0B1210` (`--background`)
+  - Cards: `#121C19` (`--card`)
+  - Popovers: `#16231F` (`--popover`)
+  - Primária (Floresta Esmeralda): `#10B981` (`--primary`)
+  - Destaque (Ouro Amazônico): `#F59E0B` (`--accent-foreground` / badges LABG)
+  - Bordas: `#233630` (`--border`)
+  - Classes utilitárias regionais: `.bg-marajoara-subtle`, `.bg-encontro-aguas`, `.animate-page-enter`.
+- **Bairros de Manaus:** Sempre importe `MANAUS_NEIGHBORHOODS`, `MANAUS_ZONES_AND_NEIGHBORHOODS`, `normalizeNeighborhood` e `getNeighborhoodCoords` de `@/lib/constants/manaus` (63 bairros oficiais agrupados em 6 zonas + aliases de compatibilidade). Nunca duplique a lista de bairros.
 
 ---
 
-## 2. Estrutura de Pastas e Fronteiras de Módulos
+## 2. Estrutura de Pastas
 
 ```text
 bgManaus/
@@ -29,71 +31,78 @@ bgManaus/
 │   └── database.ts                  # Tipos TypeScript estritos (Database, tabelas, views, ActionResult)
 ├── lib/
 │   ├── constants/
-│   │   └── manaus.ts                # MANAUS_NEIGHBORHOODS, GAME_TABLE_SAFE_COLUMNS, labels PT-BR
+│   │   ├── manaus.ts                # 63 bairros de Manaus, coordenadas, GAME_TABLE_SAFE_COLUMNS, labels PT-BR
+│   │   └── avatars.ts               # 12 avatares regionais vetoriais SVG (custo zero no Storage)
 │   ├── supabase/
 │   │   ├── client.ts                # createClient() browser + isSupabaseConfigured()
-│   │   └── server.ts                # createClient() server SSR + createAdminClient()
-│   └── utils.ts                     # cn() helper
+│   │   ├── server.ts                # createClient() server SSR + createAdminClient()
+│   │   └── profile.ts               # getCurrentUserAndProfile() (auto-heal) + getMyPrivateAddress()
+│   └── utils/
+│       └── image-optimizer.ts       # Otimização client-side para WebP (avatars 256px, fotos 1200px)
 ├── components/
 │   ├── ui/                          # shadcn/ui (Base UI)
-│   ├── layout/                      # AppShell (Topbar Desktop + Bottom Nav Mobile)
-│   ├── games/
-│   │   └── game-search-combobox.tsx # <GameSearchCombobox /> + modal cadastro manual
-│   ├── mesas/                       # [Worker 1] Componentes de mesas e chat realtime
-│   ├── bazar/                       # [Worker 2] Vitrine, modal anúncio, chat privado
-│   ├── ranking/                     # [Worker 3] Ranking mensal/anual, pódio, equipes, admin
-│   ├── eventos/                     # [Worker 3] Mural e criação de eventos
-│   └── perfil/                      # [Worker 4] Perfil, edição, ludoteca em abas
+│   ├── layout/                      # AppShell (estilo portal Ludopedia), NavigationProgress, PlayerAvatar
+│   ├── map/                         # ManausMap (Leaflet dark carregado dinamicamente)
+│   ├── games/                       # GameSearchCombobox + modal cadastro manual
+│   ├── home/                        # HomeTablesSection (assentos + mapa) e HomeRankingCard (LABG)
+│   ├── mesas/                       # Mesas, TableSeatingDiagram e chat realtime
+│   ├── bazar/                       # Vitrine, modal anúncio (WebP), chat privado
+│   ├── ranking/                     # Ranking mensal/anual LABG, pódio, equipes, admin
+│   ├── eventos/                     # Mural e criação de eventos
+│   ├── lugares/                     # Vitrine de lojas/luderias, solicitação e painel admin
+│   └── perfil/                      # Perfil completo, edição (avatares/endereço privado), ludoteca
 ├── actions/
 │   ├── auth.ts                      # Login, cadastro e logout
 │   ├── games.ts                     # Cadastro manual de jogo
-│   ├── mesas.ts                     # [Worker 1] Server Actions de mesas e chat da mesa
-│   ├── bazar.ts                     # [Worker 2] Server Actions de bazar e mensagens privadas
-│   ├── competicoes.ts               # [Worker 3] Server Actions de equipes, competições, ranking e eventos
-│   └── perfil.ts                    # [Worker 4] Server Actions de perfil e ludoteca
+│   ├── mesas.ts                     # Server Actions de mesas e chat da mesa
+│   ├── bazar.ts                     # Server Actions de bazar e mensagens privadas
+│   ├── competicoes.ts               # Server Actions de equipes, competições LABG, ranking e eventos
+│   ├── lugares.ts                   # Server Actions de lugares (solicitação e moderação admin)
+│   └── perfil.ts                    # Server Actions de perfil completo, endereço privado e ludoteca
 ├── app/
 │   ├── globals.css
-│   ├── layout.tsx                   # RootLayout PT-BR + Toaster (sonner)
+│   ├── layout.tsx                   # RootLayout PT-BR + NavigationProgress + Toaster (dark)
 │   ├── auth/callback/route.ts
-│   ├── api/games/search/route.ts    # Cache local + Ludopedia + TheBoardGameDB (PT-BR)
-│   ├── (auth)/
-│   │   ├── layout.tsx
-│   │   ├── login/page.tsx
-│   │   └── cadastro/page.tsx
+│   ├── api/games/search/route.ts    # Cache local + Ludopedia + api.theboardgamedb.com/v1/search
+│   ├── (auth)/                      # /login, /cadastro
 │   └── (app)/
-│       ├── layout.tsx               # AppShell autenticado/público
-│       ├── page.tsx                 # [Worker 4] Dashboard Home /
-│       ├── mesas/                   # [Worker 1] /mesas, /mesas/nova, /mesas/[id]
-│       ├── bazar/                   # [Worker 2] /bazar
-│       ├── mensagens/               # [Worker 2] /mensagens
-│       ├── ranking/                 # [Worker 3] /ranking
-│       ├── eventos/                 # [Worker 3] /eventos
-│       ├── admin/competicoes/       # [Worker 3] /admin/competicoes
-│       ├── meu-perfil/              # [Worker 4] /meu-perfil
-│       └── perfil/[username]/       # [Worker 4] /perfil/[username]
+│       ├── layout.tsx               # AppShell com getCurrentUserAndProfile()
+│       ├── page.tsx                 # Portal Home (Eventos, Mesas com assentos/mapa, Bazar, Lugares, LABG)
+│       ├── mesas/                   # /mesas, /mesas/nova, /mesas/[id]
+│       ├── bazar/                   # /bazar
+│       ├── mensagens/               # /mensagens
+│       ├── ranking/                 # /ranking (LABG Mensal e Anual)
+│       ├── eventos/                 # /eventos
+│       ├── lugares/                 # /lugares (Venda, Aluguel & Luderias em Manaus)
+│       ├── admin/
+│       │   ├── competicoes/         # /admin/competicoes (admin & organizer)
+│       │   └── lugares/             # /admin/lugares (exclusivo admin)
+│       ├── meu-perfil/              # /meu-perfil
+│       └── perfil/[username]/       # /perfil/[username]
 └── supabase/
     └── migrations/
-        └── 0001_initial_schema.sql  # Schema completo, views, RPC, RLS e Storage
+        ├── 0001_initial_schema.sql  # Schema inicial, views, RPC, RLS e Storage
+        └── 0002_evolution_schema.sql # Perfil completo, endereço privado, mesas flexíveis, venues e seed
 ```
 
 ---
 
 ## 3. Convenções Técnicas Obrigatórias
 
-1. **Server Components por padrão:** Todas as páginas em `app/(app)/**` devem ser Server Components com `export const dynamic = "force-dynamic";` (para evitar falhas de prerender quando não há `.env` no build). Use `"use client"` apenas em componentes com estado interativo, uploads Storage ou assinaturas Realtime.
-2. **Server Actions para mutações:** Todas as mutações em banco passam por `actions/*.ts` com `"use server"`, validando payload com `zod` (v4: use `.issues[0]?.message` para mensagens de erro), verificando `supabase.auth.getUser()`, chamando `revalidatePath(...)` e retornando `ActionResult<T>`.
-3. **Privacidade Crítica de Endereço em `game_tables`:**
-   - A tabela `game_tables` possui `SELECT` na coluna `full_address` **REVOGADO** para `anon` e `authenticated`.
-   - **NUNCA** use `.select("*")` em `game_tables` (causa erro de permissão no PostgreSQL).
-   - **SEMPRE** use `.select(GAME_TABLE_SAFE_COLUMNS)` (de `@/lib/constants/manaus`).
-   - Para exibir o endereço completo na página `/mesas/[id]`, chame `await supabase.rpc("get_table_address", { p_table_id: id })`.
+1. **Server Components por padrão:** Todas as páginas em `app/(app)/**` devem ser Server Components com `export const dynamic = "force-dynamic";`. Use `"use client"` apenas onde houver estado interativo, uploads Storage, mapa Leaflet ou assinaturas Realtime.
+2. **Server Actions para mutações:** Validação com `zod` v4 (`.issues[0]?.message`), checagem de `supabase.auth.getUser()`, `revalidatePath(...)` e retorno `ActionResult<T>`.
+3. **Privacidade Crítica de Endereço:**
+   - Em `game_tables`, o `SELECT` em `full_address` é **REVOGADO** para `anon` e `authenticated`.
+   - **NUNCA** use `.select("*")` em `game_tables`. Use sempre `.select(GAME_TABLE_SAFE_COLUMNS)`.
+   - Para obter o endereço privado/condicional na página `/mesas/[id]`, chame `await supabase.rpc("get_table_address", { p_table_id: id })`.
+   - O endereço padrão do perfil do jogador fica isolado em `profile_private_data` com RLS restrito a `auth.uid() = user_id` e serve apenas como preenchimento rápido opcional ao criar mesas.
 4. **shadcn/ui baseado em `@base-ui/react`:**
    - `Button`, `DialogTrigger`, `DropdownMenuTrigger` e `DialogClose` **NÃO** possuem prop `asChild`. Use `render={<Link href="..." />}` ou `render={<Button ... />}` (ou estilize `<Link className={buttonVariants(...)}>`).
-   - `Select`: `onValueChange` recebe `(value: string | null) => ...`; sempre trate `null` (ex.: `if (value) setState(value)`).
-   - Importe `cn` de `@/lib/utils`.
-5. **Buckets Supabase Storage (públicos):**
-   - `avatars` (avatares de perfil)
-   - `used-games` (fotos de anúncios no bazar)
-   - `event-banners` (banners de eventos da comunidade)
-   - Sempre salve arquivos sob o prefixo do usuário: `${user.id}/${Date.now()}-${filenameSanitized}`.
-6. **TypeScript Estrito:** Zero `any`, zero `@ts-ignore`, zero erros em `npx tsc --noEmit` e `npm run build`.
+   - `Select`: `onValueChange` recebe `(value: string | null) => ...`; sempre trate `null`.
+5. **Buckets Supabase Storage (públicos) & Otimização:**
+   - `avatars` (otimizado para 256×256 WebP sobrescrevendo `${user.id}/avatar.webp`),
+   - `used-games` (otimizado para max 1200px WebP),
+   - `event-banners` (otimizado para max 1200px WebP),
+   - `venue-images` (otimizado para max 1200px WebP).
+   - Sempre salve arquivos sob o prefixo do usuário: `${user.id}/...`.
+6. **TypeScript Estrito:** Zero `any`, zero `@ts-ignore`, zero erros em `npx tsc --noEmit`, `npm run lint` e `npm run build`.

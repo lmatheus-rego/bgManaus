@@ -5,14 +5,17 @@ import { loadProfileDetails } from "@/components/perfil/load-profile-data";
 import { ProfileView } from "@/components/perfil/profile-view";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { createClient } from "@/lib/supabase/server";
+import {
+  getCurrentUserAndProfile,
+  getMyPrivateAddress,
+} from "@/lib/supabase/profile";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Meu Perfil e Ludoteca | BG Manaus",
   description:
-    "Gerencie seu perfil de jogador, sua coleção de jogos, wishlist e anúncios na comunidade BG Manaus.",
+    "Gerencie seu perfil de jogador, favoritos, disponibilidade, coleção de jogos e anúncios na comunidade BG Manaus.",
 };
 
 export default async function MeuPerfilPage() {
@@ -25,31 +28,22 @@ export default async function MeuPerfilPage() {
     redirect("/login?redirect=/meu-perfil");
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user, profile } = await getCurrentUserAndProfile();
 
   if (!user) {
     redirect("/login?redirect=/meu-perfil");
   }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user.id)
-    .maybeSingle();
 
   if (!profile) {
     return (
       <Card className="mx-auto max-w-lg">
         <CardContent className="space-y-3 py-8 text-center">
           <h1 className="text-lg font-bold text-foreground">
-            Perfil ainda não inicializado
+            Não foi possível carregar seu perfil
           </h1>
           <p className="text-sm text-muted-foreground">
-            Não encontramos seu registro de perfil no momento. Tente sair e
-            entrar novamente ou voltar para o início.
+            Verifique se as migrations SQL do Supabase foram aplicadas e tente
+            novamente.
           </p>
           <Link href="/" className={buttonVariants({ variant: "default" })}>
             Voltar ao Início
@@ -59,7 +53,10 @@ export default async function MeuPerfilPage() {
     );
   }
 
-  const details = await loadProfileDetails(profile.id);
+  const [details, defaultAddress] = await Promise.all([
+    loadProfileDetails(profile.id),
+    getMyPrivateAddress(profile.id),
+  ]);
 
   return (
     <ProfileView
@@ -69,6 +66,7 @@ export default async function MeuPerfilPage() {
       annualRanking={details.annualRanking}
       currentYear={details.currentYear}
       isOwnProfile={true}
+      defaultAddress={defaultAddress}
     />
   );
 }

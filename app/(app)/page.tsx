@@ -2,25 +2,33 @@ import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
+  Clock,
   Compass,
   Dice5,
+  ExternalLink,
   MapPin,
   PlusCircle,
   ShoppingBag,
   Sparkles,
-  Trophy,
+  Store,
   Users,
 } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { HomeRankingCard } from "@/components/home/home-ranking-card";
+import { HomeTablesSection } from "@/components/home/home-tables-section";
+import type { HomeRankingPlayer, HomeTableItem } from "@/components/home/types";
+import type { ManausMapMarker } from "@/components/map/manaus-map";
+import type { SeatingPlayer } from "@/components/mesas/table-seating-diagram";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
-  DIFFICULTY_LABELS,
   formatBRL,
   GAME_TABLE_SAFE_COLUMNS,
+  getNeighborhoodCoords,
   LISTING_TYPE_LABELS,
   MONTHS_PT,
+  TABLE_STATUS_LABELS,
+  VENUE_SERVICE_LABELS,
 } from "@/lib/constants/manaus";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -30,17 +38,11 @@ import type {
   GameTableSafe,
   ListingType,
   MonthlyIndividualRanking,
+  ParticipantStatus,
+  Venue,
 } from "@/types/database";
 
 export const dynamic = "force-dynamic";
-
-interface TableCardData {
-  table: GameTableSafe;
-  hostName: string;
-  hostUsername: string | null;
-  approvedCount: number;
-  games: Array<{ id: string; title: string; cover_url: string | null }>;
-}
 
 interface BazarListingPreview {
   id: string;
@@ -69,6 +71,38 @@ interface TableGameJoinRow {
     cover_url: string | null;
   } | null;
 }
+
+interface ParticipantRow {
+  table_id: string;
+  user_id: string;
+  status: ParticipantStatus;
+}
+
+interface ProfileSummaryRow {
+  id: string;
+  username: string;
+  full_name: string | null;
+  avatar_url: string | null;
+  avatar_preset: string | null;
+}
+
+const VENUE_BADGE_CONFIG: Record<
+  "venda" | "aluguel" | "jogatina",
+  { label: string; className: string }
+> = {
+  venda: {
+    label: "Venda",
+    className: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+  },
+  aluguel: {
+    label: "Aluguel",
+    className: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+  },
+  jogatina: {
+    label: "Espaço para Jogar",
+    className: "border-sky-500/40 bg-sky-500/15 text-sky-300",
+  },
+};
 
 function getManausCurrentYearMonth(): { year: number; month: number } {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -101,28 +135,59 @@ function formatDateTimeManaus(isoDate: string): string {
   }
 }
 
-function getInitials(name: string): string {
-  return (
-    name
-      .split(" ")
-      .map((part) => part[0])
-      .filter(Boolean)
-      .slice(0, 2)
-      .join("")
-      .toUpperCase() || "BG"
-  );
+function getEventDayMonthManaus(isoDate: string): {
+  day: string;
+  monthShort: string;
+} {
+  try {
+    const date = new Date(isoDate);
+    const day = new Intl.DateTimeFormat("pt-BR", {
+      day: "2-digit",
+      timeZone: "America/Manaus",
+    }).format(date);
+    const monthShort = new Intl.DateTimeFormat("pt-BR", {
+      month: "short",
+      timeZone: "America/Manaus",
+    })
+      .format(date)
+      .replace(".", "")
+      .toUpperCase();
+    return { day, monthShort };
+  } catch {
+    return { day: "--", monthShort: "EVT" };
+  }
 }
 
-async function loadDashboardData() {
+function sortTablesUpcomingFirst(tables: GameTableSafe[]): GameTableSafe[] {
+  const nowMs = Date.now();
+  const upcoming = tables
+    .filter((t) => new Date(t.scheduled_at).getTime() >= nowMs)
+    .sort(
+      (a, b) =>
+        new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime()
+    );
+  const recent = tables
+    .filter((t) => new Date(t.scheduled_at).getTime() < nowMs)
+    .sort(
+      (a, b) =>
+        new Date(b.scheduled_at).getTime() - new Date(a.scheduled_at).getTime()
+    );
+  return [...upcoming, ...recent];
+}
+
+async function loadPortalHomeData() {
   const { year: currentYear, month: currentMonth } =
     getManausCurrentYearMonth();
 
   const emptyState = {
-    tables: [] as TableCardData[],
-    monthlyTop3: [] as MonthlyIndividualRanking[],
-    annualTop3: [] as AnnualIndividualRanking[],
-    bazarListings: [] as BazarListingPreview[],
     upcomingEvents: [] as CommunityEvent[],
+    tables: [] as HomeTableItem[],
+    allTablesForMap: [] as HomeTableItem[],
+    monthlyTop5: [] as HomeRankingPlayer[],
+    annualTop5: [] as HomeRankingPlayer[],
+    bazarListings: [] as BazarListingPreview[],
+    featuredVenues: [] as Venue[],
+    allApprovedVenues: [] as Venue[],
     currentYear,
     currentMonth,
   };
@@ -141,32 +206,38 @@ async function loadDashboardData() {
     const nowIso = new Date().toISOString();
 
     const [
+      eventsRes,
       tablesRes,
       monthlyRankingRes,
       annualRankingRes,
       bazarRes,
-      eventsRes,
+      venuesRes,
     ] = await Promise.all([
+      supabase
+        .from("events")
+        .select("*")
+        .gte("event_date", nowIso)
+        .order("event_date", { ascending: true })
+        .limit(8),
       supabase
         .from("game_tables")
         .select(GAME_TABLE_SAFE_COLUMNS)
-        .eq("status", "open")
-        .gte("scheduled_at", nowIso)
-        .order("scheduled_at", { ascending: true })
-        .limit(4),
+        .in("status", ["open", "full"])
+        .order("scheduled_at", { ascending: false })
+        .limit(12),
       supabase
         .from("v_monthly_individual_ranking")
         .select("*")
         .eq("year", currentYear)
         .eq("month", currentMonth)
         .order("rank_position", { ascending: true })
-        .limit(3),
+        .limit(5),
       supabase
         .from("v_annual_individual_ranking")
         .select("*")
         .eq("year", currentYear)
         .order("rank_position", { ascending: true })
-        .limit(3),
+        .limit(5),
       supabase
         .from("user_games")
         .select(
@@ -176,40 +247,71 @@ async function loadDashboardData() {
         .order("updated_at", { ascending: false })
         .limit(4),
       supabase
-        .from("events")
+        .from("venues")
         .select("*")
-        .gte("event_date", nowIso)
-        .order("event_date", { ascending: true })
-        .limit(3),
+        .eq("status", "approved")
+        .order("created_at", { ascending: false }),
     ]);
 
-    const rawTables = (tablesRes.data ?? []) as GameTableSafe[];
-    let enrichedTables: TableCardData[] = [];
+    const rawTables = sortTablesUpcomingFirst(
+      (tablesRes.data ?? []) as GameTableSafe[]
+    );
+    const monthlyRows = (monthlyRankingRes.data ??
+      []) as MonthlyIndividualRanking[];
+    const annualRows = (annualRankingRes.data ??
+      []) as AnnualIndividualRanking[];
+
+    let enrichedTables: HomeTableItem[] = [];
+    const tableIds = rawTables.map((t) => t.id);
+
+    const [tableGamesRes, participantsRes] =
+      tableIds.length > 0
+        ? await Promise.all([
+            supabase
+              .from("table_games")
+              .select("table_id, game:games(id, title, cover_url)")
+              .in("table_id", tableIds),
+            supabase
+              .from("table_participants")
+              .select("table_id, user_id, status")
+              .in("table_id", tableIds)
+              .in("status", ["approved", "pending"]),
+          ])
+        : [{ data: [] }, { data: [] }];
+
+    const participantRows = (participantsRes.data ?? []) as ParticipantRow[];
+    const profileIdsSet = new Set<string>();
+
+    for (const t of rawTables) {
+      profileIdsSet.add(t.host_id);
+    }
+    for (const p of participantRows) {
+      if (p.status === "approved") {
+        profileIdsSet.add(p.user_id);
+      }
+    }
+    for (const r of monthlyRows) {
+      profileIdsSet.add(r.user_id);
+    }
+    for (const r of annualRows) {
+      profileIdsSet.add(r.user_id);
+    }
+
+    const profileIds = Array.from(profileIdsSet);
+    const profileMap = new Map<string, ProfileSummaryRow>();
+
+    if (profileIds.length > 0) {
+      const { data: profilesData } = await supabase
+        .from("profiles")
+        .select("id, username, full_name, avatar_url, avatar_preset")
+        .in("id", profileIds);
+
+      for (const p of (profilesData ?? []) as ProfileSummaryRow[]) {
+        profileMap.set(p.id, p);
+      }
+    }
 
     if (rawTables.length > 0) {
-      const tableIds = rawTables.map((t) => t.id);
-      const hostIds = Array.from(new Set(rawTables.map((t) => t.host_id)));
-
-      const [hostsRes, tableGamesRes, participantsRes] = await Promise.all([
-        supabase
-          .from("profiles")
-          .select("id, username, full_name")
-          .in("id", hostIds),
-        supabase
-          .from("table_games")
-          .select("table_id, game:games(id, title, cover_url)")
-          .in("table_id", tableIds),
-        supabase
-          .from("table_participants")
-          .select("table_id")
-          .in("table_id", tableIds)
-          .eq("status", "approved"),
-      ]);
-
-      const hostMap = new Map(
-        (hostsRes.data ?? []).map((h) => [h.id, h])
-      );
-
       const gamesByTable = new Map<
         string,
         Array<{ id: string; title: string; cover_url: string | null }>
@@ -221,32 +323,89 @@ async function loadDashboardData() {
         gamesByTable.set(row.table_id, list);
       }
 
+      const approvedByTable = new Map<string, SeatingPlayer[]>();
       const approvedCountByTable = new Map<string, number>();
-      for (const row of participantsRes.data ?? []) {
-        approvedCountByTable.set(
-          row.table_id,
-          (approvedCountByTable.get(row.table_id) ?? 0) + 1
-        );
+      const pendingCountByTable = new Map<string, number>();
+
+      for (const row of participantRows) {
+        if (row.status === "approved") {
+          approvedCountByTable.set(
+            row.table_id,
+            (approvedCountByTable.get(row.table_id) ?? 0) + 1
+          );
+          const profile = profileMap.get(row.user_id);
+          const list = approvedByTable.get(row.table_id) ?? [];
+          list.push({
+            name: profile?.full_name || profile?.username || "Jogador",
+            username: profile?.username ?? null,
+          });
+          approvedByTable.set(row.table_id, list);
+        } else if (row.status === "pending") {
+          pendingCountByTable.set(
+            row.table_id,
+            (pendingCountByTable.get(row.table_id) ?? 0) + 1
+          );
+        }
       }
 
       enrichedTables = rawTables.map((table) => {
-        const host = hostMap.get(table.host_id);
+        const host = profileMap.get(table.host_id);
         return {
           table,
           hostName: host?.full_name || host?.username || "Anfitrião",
           hostUsername: host?.username ?? null,
+          hostAvatarUrl: host?.avatar_url ?? null,
+          hostAvatarPreset: host?.avatar_preset ?? null,
+          approvedPlayers: approvedByTable.get(table.id) ?? [],
           approvedCount: approvedCountByTable.get(table.id) ?? 0,
+          pendingCount: pendingCountByTable.get(table.id) ?? 0,
           games: gamesByTable.get(table.id) ?? [],
         };
       });
     }
 
+    const monthlyTop5: HomeRankingPlayer[] = monthlyRows.map((row) => {
+      const prof = profileMap.get(row.user_id);
+      return {
+        userId: row.user_id,
+        username: row.username,
+        displayName: row.full_name || row.username,
+        avatarUrl: row.avatar_url,
+        avatarPreset: prof?.avatar_preset ?? null,
+        neighborhood: row.neighborhood,
+        totalPoints: row.total_points,
+        wins: row.wins,
+        rankPosition: row.rank_position,
+      };
+    });
+
+    const annualTop5: HomeRankingPlayer[] = annualRows.map((row) => {
+      const prof = profileMap.get(row.user_id);
+      return {
+        userId: row.user_id,
+        username: row.username,
+        displayName: row.full_name || row.username,
+        avatarUrl: row.avatar_url,
+        avatarPreset: prof?.avatar_preset ?? null,
+        neighborhood: row.neighborhood,
+        totalPoints: row.total_points,
+        wins: row.wins,
+        rankPosition: row.rank_position,
+      };
+    });
+
+    const allEvents = (eventsRes.data ?? []) as CommunityEvent[];
+    const allApprovedVenues = (venuesRes.data ?? []) as Venue[];
+
     return {
-      tables: enrichedTables,
-      monthlyTop3: (monthlyRankingRes.data ?? []) as MonthlyIndividualRanking[],
-      annualTop3: (annualRankingRes.data ?? []) as AnnualIndividualRanking[],
+      upcomingEvents: allEvents,
+      tables: enrichedTables.slice(0, 6),
+      allTablesForMap: enrichedTables,
+      monthlyTop5,
+      annualTop5,
       bazarListings: (bazarRes.data ?? []) as unknown as BazarListingPreview[],
-      upcomingEvents: (eventsRes.data ?? []) as CommunityEvent[],
+      featuredVenues: allApprovedVenues.slice(0, 4),
+      allApprovedVenues,
       currentYear,
       currentMonth,
     };
@@ -257,44 +416,118 @@ async function loadDashboardData() {
 
 export default async function DashboardHomePage() {
   const {
-    tables,
-    monthlyTop3,
-    annualTop3,
-    bazarListings,
     upcomingEvents,
+    tables,
+    allTablesForMap,
+    monthlyTop5,
+    annualTop5,
+    bazarListings,
+    featuredVenues,
+    allApprovedVenues,
     currentYear,
     currentMonth,
-  } = await loadDashboardData();
+  } = await loadPortalHomeData();
 
   const currentMonthLabel =
     MONTHS_PT.find((m) => m.value === currentMonth)?.label ?? "Mês Atual";
 
+  const highlightedEvents = upcomingEvents.slice(0, 3);
+
+  // Construção dos marcadores combinados para o Mapa de Manaus
+  const mapMarkers: ManausMapMarker[] = [
+    ...allTablesForMap.map((item): ManausMapMarker => {
+      const fallback = getNeighborhoodCoords(item.table.neighborhood);
+      const occupied = 1 + item.approvedCount;
+      const publicAddr =
+        item.table.address_visibility === "public" &&
+        item.table.public_address?.trim()
+          ? item.table.public_address.trim()
+          : null;
+
+      return {
+        id: `table-${item.table.id}`,
+        kind: "table",
+        title: item.table.title,
+        subtitle: `${formatDateTimeManaus(item.table.scheduled_at)} • ${occupied}/${item.table.max_players} assentos`,
+        neighborhood: item.table.neighborhood,
+        addressLabel: publicAddr,
+        lat: item.table.latitude ?? fallback.lat,
+        lng: item.table.longitude ?? fallback.lng,
+        href: `/mesas/${item.table.id}`,
+        badgeText: `Mesa • ${TABLE_STATUS_LABELS[item.table.status]}`,
+      };
+    }),
+    ...upcomingEvents.map((ev): ManausMapMarker => {
+      const coords = getNeighborhoodCoords(ev.neighborhood);
+      return {
+        id: `event-${ev.id}`,
+        kind: "event",
+        title: ev.title,
+        subtitle: formatDateTimeManaus(ev.event_date),
+        neighborhood: ev.neighborhood,
+        addressLabel: `${ev.venue_name} — ${ev.address}`,
+        lat: coords.lat,
+        lng: coords.lng,
+        href: "/eventos",
+        badgeText: "Evento Presencial",
+      };
+    }),
+    ...allApprovedVenues.map((venue): ManausMapMarker => {
+      const fallback = getNeighborhoodCoords(venue.neighborhood);
+      const servicesLabel = venue.services
+        .map(
+          (s) =>
+            VENUE_SERVICE_LABELS[s as keyof typeof VENUE_SERVICE_LABELS] ?? s
+        )
+        .join(" • ");
+
+      return {
+        id: `venue-${venue.id}`,
+        kind: "venue",
+        title: venue.name,
+        subtitle: servicesLabel || venue.neighborhood,
+        neighborhood: venue.neighborhood,
+        addressLabel: venue.address,
+        lat: venue.latitude ?? fallback.lat,
+        lng: venue.longitude ?? fallback.lng,
+        href: "/lugares",
+        badgeText: "Lugar / Luderia",
+      };
+    }),
+  ];
+
   return (
     <div className="space-y-8">
-      {/* Hero da Comunidade BG Manaus */}
-      <section className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-[#0F5132] via-[#135c39] to-[#0a3622] p-6 text-white shadow-sm sm:p-8 lg:p-10">
-        <div className="relative z-10 max-w-3xl space-y-4">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-amber-200 backdrop-blur-xs">
-            <Sparkles className="size-3.5" />
-            Comunidade de Board Games de Manaus • AM
+      {/* Banner Hero Compacto Regional (Encontro das Águas + Textura Marajoara) */}
+      <section className="bg-encontro-aguas relative overflow-hidden rounded-2xl border border-primary/25 p-5 shadow-md sm:p-7">
+        <div
+          aria-hidden="true"
+          className="bg-marajoara-subtle pointer-events-none absolute inset-0 opacity-90"
+        />
+        <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-2xl space-y-2.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300">
+              <Sparkles className="size-3.5" />
+              Portal BG Manaus × LABG • Amazonas
+            </div>
+
+            <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+              Jogos de tabuleiro presenciais em Manaus, do bairro ao campeonato.
+            </h1>
+
+            <p className="text-sm leading-relaxed text-emerald-100/85">
+              Encontre mesas abertas com vagas por bairro, acompanhe o circuito
+              oficial da Liga Amazonense de Board Game (LABG), negocie no Bazar
+              Manauara e descubra luderias e lojas na cidade.
+            </p>
           </div>
 
-          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
-            Sua próxima mesa de tabuleiro em Manaus começa aqui.
-          </h1>
-
-          <p className="max-w-2xl text-sm leading-relaxed text-emerald-50/90 sm:text-base">
-            Encontre partidas presenciais no seu bairro, negocie jogos no Bazar
-            Manauara, acompanhe o ranking oficial da temporada e fique por
-            dentro dos encontrões da cidade.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-2.5 lg:max-w-md lg:justify-end">
             <Link
               href="/mesas/nova"
               className={cn(
-                buttonVariants({ size: "lg" }),
-                "gap-2 bg-amber-500 font-semibold text-stone-950 hover:bg-amber-400"
+                buttonVariants({ size: "default" }),
+                "gap-1.5 bg-amber-500 font-bold text-stone-950 hover:bg-amber-400"
               )}
             >
               <PlusCircle className="size-4" />
@@ -303,443 +536,46 @@ export default async function DashboardHomePage() {
             <Link
               href="/mesas"
               className={cn(
-                buttonVariants({ variant: "outline", size: "lg" }),
-                "gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                buttonVariants({ variant: "outline", size: "default" }),
+                "gap-1.5 border-emerald-400/40 bg-emerald-950/60 text-emerald-100 hover:bg-emerald-900/70 hover:text-white"
               )}
             >
-              <Compass className="size-4" />
-              Explorar Mesas
+              <Compass className="size-4 text-primary" />
+              Ver Mesas
             </Link>
             <Link
               href="/bazar"
               className={cn(
-                buttonVariants({ variant: "ghost", size: "lg" }),
-                "gap-2 text-emerald-50 hover:bg-white/10 hover:text-white"
+                buttonVariants({ variant: "outline", size: "default" }),
+                "gap-1.5 border-border bg-card/70 text-foreground hover:bg-card"
               )}
             >
-              <ShoppingBag className="size-4" />
-              Abrir Bazar
+              <ShoppingBag className="size-4 text-amber-400" />
+              Bazar Manauara
+            </Link>
+            <Link
+              href="/lugares"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "default" }),
+                "gap-1.5 border-border bg-card/70 text-foreground hover:bg-card"
+              )}
+            >
+              <Store className="size-4 text-sky-400" />
+              Lugares em Manaus
             </Link>
           </div>
         </div>
-
-        {/* Elemento decorativo sutil */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-12 -right-12 hidden opacity-15 lg:block"
-        >
-          <Dice5 className="size-64 rotate-12 text-amber-200" />
-        </div>
       </section>
 
-      {/* Bloco 1: Próximas Mesas com Vagas em Manaus */}
+      {/* Seção 1 (Destaque Principal): Próximos Eventos Presenciais */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="text-xl font-bold tracking-tight text-foreground">
-              Próximas Mesas com Vagas em Manaus
+              Próximos Eventos Presenciais
             </h2>
             <p className="text-sm text-muted-foreground">
-              Partidas abertas por bairro para você garantir sua vaga.
-            </p>
-          </div>
-          <Link
-            href="/mesas"
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "sm" }),
-              "gap-1 text-primary"
-            )}
-          >
-            Ver todas
-            <ArrowRight className="size-4" />
-          </Link>
-        </div>
-
-        {tables.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {tables.map((item) => {
-              const { table, hostName, approvedCount, games } = item;
-              return (
-                <Link
-                  key={table.id}
-                  href={`/mesas/${table.id}`}
-                  className="group block"
-                >
-                  <Card className="flex h-full flex-col justify-between transition-all group-hover:border-primary/40 group-hover:shadow-sm">
-                    <CardHeader className="space-y-2 pb-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <Badge
-                          variant="outline"
-                          className="border-primary/30 bg-primary/5 text-primary"
-                        >
-                          {DIFFICULTY_LABELS[table.difficulty]}
-                        </Badge>
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                          <Users className="size-3.5 text-primary" />
-                          {approvedCount}/{table.max_players} vagas
-                        </span>
-                      </div>
-
-                      <CardTitle className="line-clamp-2 text-base font-bold transition-colors group-hover:text-primary">
-                        {table.title}
-                      </CardTitle>
-                    </CardHeader>
-
-                    <CardContent className="space-y-3 pt-0">
-                      <div className="space-y-1 text-xs text-muted-foreground">
-                        <p className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                          <CalendarDays className="size-3.5 text-amber-600" />
-                          {formatDateTimeManaus(table.scheduled_at)}
-                        </p>
-                        <p className="flex items-center gap-1.5">
-                          <MapPin className="size-3.5 text-primary" />
-                          {table.neighborhood}
-                        </p>
-                      </div>
-
-                      {games.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
-                          {games.slice(0, 2).map((g) => (
-                            <Badge
-                              key={g.id}
-                              variant="secondary"
-                              className="max-w-full truncate text-[11px] font-normal"
-                            >
-                              {g.title}
-                            </Badge>
-                          ))}
-                          {games.length > 2 && (
-                            <Badge variant="secondary" className="text-[11px]">
-                              +{games.length - 2}
-                            </Badge>
-                          )}
-                        </div>
-                      )}
-
-                      <p className="border-t border-border pt-2 text-[11px] text-muted-foreground">
-                        Anfitrião:{" "}
-                        <span className="font-medium text-foreground">
-                          {hostName}
-                        </span>
-                      </p>
-                    </CardContent>
-                  </Card>
-                </Link>
-              );
-            })}
-          </div>
-        ) : (
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center justify-center py-10 text-center">
-              <Users className="mb-2 size-8 text-muted-foreground/60" />
-              <p className="text-sm font-semibold text-foreground">
-                Nenhuma mesa aberta agendada no momento
-              </p>
-              <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                Que tal reunir a galera do seu bairro para jogar hoje ou neste
-                fim de semana?
-              </p>
-              <Link
-                href="/mesas/nova"
-                className={cn(
-                  buttonVariants({ variant: "default", size: "sm" }),
-                  "mt-4 gap-1.5"
-                )}
-              >
-                <PlusCircle className="size-3.5" />
-                Criar Primeira Mesa
-              </Link>
-            </CardContent>
-          </Card>
-        )}
-      </section>
-
-      {/* Bloco 2: Líderes do Ranking (Mensal + Anual) */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight text-foreground">
-              Líderes do Ranking
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Destaques de {currentMonthLabel} e da temporada {currentYear}.
-            </p>
-          </div>
-          <Link
-            href="/ranking"
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "sm" }),
-              "gap-1 text-primary"
-            )}
-          >
-            Ver ranking completo
-            <ArrowRight className="size-4" />
-          </Link>
-        </div>
-
-        <div className="grid gap-4 lg:grid-cols-2">
-          {/* Top 3 Mensal */}
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-3">
-              <CardTitle className="flex items-center gap-2 text-base font-bold">
-                <Trophy className="size-4 text-primary" />
-                Top 3 Mensal — {currentMonthLabel}/{currentYear}
-              </CardTitle>
-              <Badge variant="secondary">Mês Atual</Badge>
-            </CardHeader>
-            <CardContent className="space-y-2.5">
-              {monthlyTop3.length > 0 ? (
-                monthlyTop3.map((player) => {
-                  const displayName = player.full_name || player.username;
-                  return (
-                    <Link
-                      key={player.user_id}
-                      href={`/perfil/${player.username}`}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2.5 transition-colors hover:bg-muted/60"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          className={cn(
-                            "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold",
-                            player.rank_position === 1
-                              ? "bg-amber-500 text-stone-950"
-                              : player.rank_position === 2
-                                ? "bg-stone-300 text-stone-900"
-                                : "bg-amber-800/20 text-amber-900"
-                          )}
-                        >
-                          #{player.rank_position}
-                        </span>
-                        <Avatar size="sm">
-                          <AvatarImage
-                            src={player.avatar_url ?? undefined}
-                            alt={displayName}
-                          />
-                          <AvatarFallback className="bg-primary/15 text-[10px] font-bold text-primary">
-                            {getInitials(displayName)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-foreground">
-                            {displayName}
-                          </p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            @{player.username} • {player.neighborhood}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <p className="text-sm font-bold text-primary">
-                          {player.total_points} pts
-                        </p>
-                        <p className="text-[11px] text-muted-foreground">
-                          {player.wins} vitória(s)
-                        </p>
-                      </div>
-                    </Link>
-                  );
-                })
-              ) : (
-                <div className="rounded-lg border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
-                  Ainda não há pontuações registradas em {currentMonthLabel}.
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Top 3 Temporada Anual */}
-          <Card className="border-amber-500/25">
-            <CardHeader className="flex flex-row items-center justify-between pb-3">
-              <CardTitle className="flex items-center gap-2 text-base font-bold">
-                <Trophy className="size-4 text-amber-600" />
-                Top 3 Temporada {currentYear}
-              </CardTitle>
-              <Badge
-                variant="outline"
-                className="border-amber-500/40 bg-amber-50 text-amber-900"
-              >
-                Anual
-              </Badge>
-            </CardHeader>
-            <CardContent className="space-y-2.5">
-              {annualTop3.length > 0 ? (
-                annualTop3.map((player) => {
-                  const displayName = player.full_name || player.username;
-                  return (
-                    <Link
-                      key={player.user_id}
-                      href={`/perfil/${player.username}`}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2.5 transition-colors hover:bg-muted/60"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          className={cn(
-                            "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold",
-                            player.rank_position === 1
-                              ? "bg-amber-500 text-stone-950"
-                              : player.rank_position === 2
-                                ? "bg-stone-300 text-stone-900"
-                                : "bg-amber-800/20 text-amber-900"
-                          )}
-                        >
-                          #{player.rank_position}
-                        </span>
-                        <Avatar size="sm">
-                          <AvatarImage
-                            src={player.avatar_url ?? undefined}
-                            alt={displayName}
-                          />
-                          <AvatarFallback className="bg-amber-500/15 text-[10px] font-bold text-amber-800">
-                            {getInitials(displayName)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-foreground">
-                            {displayName}
-                          </p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            @{player.username} • {player.neighborhood}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <p className="text-sm font-bold text-amber-700">
-                          {player.total_points} pts
-                        </p>
-                        <p className="text-[11px] text-muted-foreground">
-                          {player.wins} vitória(s)
-                        </p>
-                      </div>
-                    </Link>
-                  );
-                })
-              ) : (
-                <div className="rounded-lg border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
-                  Ainda não há pontuações registradas na temporada {currentYear}
-                  .
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </section>
-
-      {/* Bloco 3: Novidades do Bazar Manauara */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight text-foreground">
-              Novidades do Bazar Manauara
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Jogos usados para compra ou troca direta entre jogadores de Manaus.
-            </p>
-          </div>
-          <Link
-            href="/bazar"
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "sm" }),
-              "gap-1 text-primary"
-            )}
-          >
-            Abrir Bazar
-            <ArrowRight className="size-4" />
-          </Link>
-        </div>
-
-        {bazarListings.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {bazarListings.map((item) => {
-              const cover =
-                item.photos?.[0] ?? item.game?.cover_url ?? null;
-              const title = item.game?.title ?? "Jogo de Tabuleiro";
-              const neighborhood = item.seller?.neighborhood ?? "Manaus";
-
-              return (
-                <Link key={item.id} href="/bazar" className="group block">
-                  <Card className="flex h-full flex-col overflow-hidden transition-all group-hover:border-primary/40 group-hover:shadow-sm">
-                    <div className="relative flex h-40 w-full items-center justify-center overflow-hidden bg-muted">
-                      {cover ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={cover}
-                          alt={title}
-                          className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
-                      ) : (
-                        <Dice5 className="size-10 text-muted-foreground" />
-                      )}
-                      <Badge className="absolute top-2.5 left-2.5 bg-amber-600 text-white hover:bg-amber-600">
-                        {LISTING_TYPE_LABELS[item.listing_type]}
-                      </Badge>
-                    </div>
-
-                    <CardContent className="flex flex-1 flex-col justify-between gap-2 pt-3 pb-4">
-                      <div>
-                        <h3 className="line-clamp-1 text-sm font-bold text-foreground group-hover:text-primary">
-                          {title}
-                        </h3>
-                        <p className="mt-1 text-base font-extrabold text-primary">
-                          {item.listing_type === "trade"
-                            ? "Somente troca"
-                            : formatBRL(item.price)}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border pt-2 text-[11px] text-muted-foreground">
-                        {item.condition ? (
-                          <Badge variant="secondary" className="text-[10px]">
-                            {item.condition}
-                          </Badge>
-                        ) : (
-                          <span>Usado</span>
-                        )}
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="size-3 text-primary" />
-                          {neighborhood}
-                        </span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </Link>
-              );
-            })}
-          </div>
-        ) : (
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center justify-center py-10 text-center">
-              <ShoppingBag className="mb-2 size-8 text-muted-foreground/60" />
-              <p className="text-sm font-semibold text-foreground">
-                Nenhum anúncio recente no Bazar
-              </p>
-              <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                Tem algum board game parado na estante? Anuncie para venda ou
-                troca sem frete caro!
-              </p>
-              <Link
-                href="/bazar"
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" }),
-                  "mt-4 gap-1.5"
-                )}
-              >
-                <ShoppingBag className="size-3.5" />
-                Visitar Bazar Manauara
-              </Link>
-            </CardContent>
-          </Card>
-        )}
-      </section>
-
-      {/* Bloco 4: Próximos Eventos e Encontrões */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight text-foreground">
-              Próximos Eventos e Encontrões
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Jogatinas abertas, campeonatos e encontros presenciais pela cidade.
+              Encontrões, etapas do circuito LABG e jogatinas abertas em Manaus.
             </p>
           </div>
           <Link
@@ -749,65 +585,124 @@ export default async function DashboardHomePage() {
               "gap-1 text-primary"
             )}
           >
-            Ver todos os eventos
+            Ir para Eventos
             <ArrowRight className="size-4" />
           </Link>
         </div>
 
-        {upcomingEvents.length > 0 ? (
+        {highlightedEvents.length > 0 ? (
           <div className="grid gap-4 md:grid-cols-3">
-            {upcomingEvents.map((ev) => (
-              <Link key={ev.id} href="/eventos" className="group block">
-                <Card className="flex h-full flex-col overflow-hidden transition-all group-hover:border-primary/40 group-hover:shadow-sm">
-                  {ev.banner_url && (
-                    <div className="h-36 w-full overflow-hidden bg-muted">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={ev.banner_url}
-                        alt={ev.title}
-                        className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
-                    </div>
-                  )}
+            {highlightedEvents.map((ev) => {
+              const { day, monthShort } = getEventDayMonthManaus(ev.event_date);
+              return (
+                <Card
+                  key={ev.id}
+                  className="group flex flex-col justify-between overflow-hidden border-border transition-all hover:border-amber-500/40 hover:shadow-md"
+                >
+                  <div>
+                    <div className="relative h-40 w-full overflow-hidden bg-muted">
+                      {ev.banner_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={ev.banner_url}
+                          alt={ev.title}
+                          className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="bg-encontro-aguas relative flex size-full items-center justify-center">
+                          <div
+                            aria-hidden="true"
+                            className="bg-marajoara-subtle absolute inset-0"
+                          />
+                          <CalendarDays className="relative z-10 size-10 text-amber-300/75" />
+                        </div>
+                      )}
 
-                  <CardContent className="flex flex-1 flex-col justify-between gap-3 pt-4 pb-4">
-                    <div className="space-y-1.5">
-                      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700">
-                        <CalendarDays className="size-3.5" />
-                        {formatDateTimeManaus(ev.event_date)}
-                      </p>
-                      <h3 className="line-clamp-2 text-base font-bold text-foreground group-hover:text-primary">
-                        {ev.title}
-                      </h3>
-                      <p className="line-clamp-2 text-xs text-muted-foreground">
-                        {ev.description}
-                      </p>
-                    </div>
+                      <div className="absolute top-2.5 left-2.5 flex flex-col items-center rounded-xl border border-border/80 bg-card/95 px-2.5 py-1 text-center shadow-sm backdrop-blur-xs">
+                        <span className="text-base leading-none font-extrabold text-primary">
+                          {day}
+                        </span>
+                        <span className="mt-0.5 text-[10px] font-bold text-muted-foreground">
+                          {monthShort}
+                        </span>
+                      </div>
 
-                    <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-muted-foreground">
-                      <span className="truncate font-medium text-foreground">
-                        {ev.venue_name}
-                      </span>
-                      <Badge variant="secondary" className="shrink-0 gap-1">
+                      <Badge
+                        variant="secondary"
+                        className="absolute top-2.5 right-2.5 border border-border/80 bg-card/95 text-foreground backdrop-blur-xs"
+                      >
                         <MapPin className="size-3 text-primary" />
                         {ev.neighborhood}
                       </Badge>
                     </div>
-                  </CardContent>
+
+                    <CardContent className="space-y-2.5 pt-4 pb-2">
+                      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                        <Clock className="size-3.5 shrink-0" />
+                        <span className="capitalize">
+                          {formatDateTimeManaus(ev.event_date)}
+                        </span>
+                      </p>
+
+                      <h3 className="line-clamp-2 text-base font-bold leading-snug text-foreground group-hover:text-primary">
+                        {ev.title}
+                      </h3>
+
+                      <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                        {ev.description}
+                      </p>
+
+                      <div className="rounded-lg border border-border/80 bg-muted/40 px-2.5 py-2 text-xs">
+                        <p className="truncate font-semibold text-foreground">
+                          {ev.venue_name}
+                        </p>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {ev.address} • {ev.neighborhood}
+                        </p>
+                      </div>
+                    </CardContent>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 px-4 pt-2 pb-4">
+                    <Link
+                      href="/eventos"
+                      className={cn(
+                        buttonVariants({ variant: "outline", size: "sm" }),
+                        "flex-1 gap-1.5"
+                      )}
+                    >
+                      Ver no Mural
+                      <ArrowRight className="size-3.5" />
+                    </Link>
+                    {ev.external_link && (
+                      <a
+                        href={ev.external_link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Link externo de ${ev.title}`}
+                        className={cn(
+                          buttonVariants({ variant: "ghost", size: "icon-sm" }),
+                          "border border-border"
+                        )}
+                      >
+                        <ExternalLink className="size-3.5 text-amber-300" />
+                      </a>
+                    )}
+                  </div>
                 </Card>
-              </Link>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <Card className="border-dashed">
             <CardContent className="flex flex-col items-center justify-center py-10 text-center">
               <CalendarDays className="mb-2 size-8 text-muted-foreground/60" />
               <p className="text-sm font-semibold text-foreground">
-                Nenhum encontrão futuro divulgado ainda
+                Nenhum evento futuro cadastrado no momento
               </p>
               <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                Confira o mural de eventos para ver iniciativas de lojas, clubes
-                e organizadores de Manaus.
+                Confira o mural completo ou divulgue um encontrão, torneio ou
+                noite de jogos em Manaus.
               </p>
               <Link
                 href="/eventos"
@@ -817,11 +712,348 @@ export default async function DashboardHomePage() {
                 )}
               >
                 <CalendarDays className="size-3.5" />
-                Ir para Eventos
+                Abrir Mural de Eventos
               </Link>
             </CardContent>
           </Card>
         )}
+      </section>
+
+      {/* Seção 2 (Interativa): Mesas & Assentos vs Mapa de Manaus */}
+      <HomeTablesSection tables={tables} mapMarkers={mapMarkers} />
+
+      {/* Seção 3 (Grid Portal 2 Colunas estilo Ludopedia) */}
+      <section className="grid gap-6 lg:grid-cols-12">
+        {/* Coluna Principal (Esquerda ~2/3) */}
+        <div className="space-y-8 lg:col-span-8">
+          {/* Bloco A: Últimos Itens do Bazar Manauara */}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-bold tracking-tight text-foreground">
+                  Últimos Itens do Bazar Manauara
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Classificados locais de venda e troca sem frete caro.
+                </p>
+              </div>
+              <Link
+                href="/bazar"
+                className={cn(
+                  buttonVariants({ variant: "ghost", size: "sm" }),
+                  "gap-1 text-primary"
+                )}
+              >
+                Abrir Bazar
+                <ArrowRight className="size-4" />
+              </Link>
+            </div>
+
+            {bazarListings.length > 0 ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {bazarListings.map((item) => {
+                  const cover =
+                    item.photos?.[0] ?? item.game?.cover_url ?? null;
+                  const title = item.game?.title ?? "Jogo de Tabuleiro";
+                  const neighborhood = item.seller?.neighborhood ?? "Manaus";
+
+                  return (
+                    <Link key={item.id} href="/bazar" className="group block">
+                      <Card className="flex h-full flex-row items-stretch overflow-hidden border-border transition-all group-hover:border-primary/45 group-hover:shadow-sm">
+                        <div className="relative flex w-28 shrink-0 items-center justify-center overflow-hidden bg-muted sm:w-32">
+                          {cover ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={cover}
+                              alt={title}
+                              className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            />
+                          ) : (
+                            <Dice5 className="size-8 text-muted-foreground" />
+                          )}
+                          <Badge
+                            className={cn(
+                              "absolute top-2 left-2 px-1.5 py-0 text-[10px] font-bold",
+                              item.listing_type === "trade"
+                                ? "bg-amber-600 text-white"
+                                : item.listing_type === "both"
+                                  ? "bg-amber-500 text-stone-950"
+                                  : "bg-primary text-primary-foreground"
+                            )}
+                          >
+                            {LISTING_TYPE_LABELS[item.listing_type]}
+                          </Badge>
+                        </div>
+
+                        <CardContent className="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3">
+                          <div>
+                            <h3 className="line-clamp-2 text-sm font-bold leading-snug text-foreground group-hover:text-primary">
+                              {title}
+                            </h3>
+                            <p className="mt-1 text-sm font-extrabold text-primary">
+                              {item.listing_type === "trade"
+                                ? "Somente troca"
+                                : formatBRL(item.price)}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border/80 pt-2 text-[11px] text-muted-foreground">
+                            {item.condition ? (
+                              <Badge
+                                variant="secondary"
+                                className="px-1.5 py-0 text-[10px]"
+                              >
+                                {item.condition}
+                              </Badge>
+                            ) : (
+                              <span>Usado</span>
+                            )}
+                            <span className="inline-flex items-center gap-1 truncate">
+                              <MapPin className="size-3 shrink-0 text-primary" />
+                              <span className="truncate">{neighborhood}</span>
+                            </span>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : (
+              <Card className="border-dashed">
+                <CardContent className="flex flex-col items-center justify-center py-8 text-center">
+                  <ShoppingBag className="mb-2 size-7 text-muted-foreground/60" />
+                  <p className="text-sm font-semibold text-foreground">
+                    Nenhum anúncio ativo no Bazar no momento
+                  </p>
+                  <p className="mt-1 max-w-md text-xs text-muted-foreground">
+                    Tem algum board game parado na estante? Anuncie para venda
+                    ou troca direta em Manaus.
+                  </p>
+                  <Link
+                    href="/bazar"
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "mt-3 gap-1.5"
+                    )}
+                  >
+                    <ShoppingBag className="size-3.5" />
+                    Anunciar no Bazar
+                  </Link>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+
+          {/* Bloco B: Lugares para Jogar, Comprar e Alugar em Manaus */}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-bold tracking-tight text-foreground">
+                  Lugares para Jogar, Comprar e Alugar em Manaus
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Luderias, lojas parceiras e espaços da cidade aprovados pela
+                  comunidade.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/lugares"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "gap-1.5 text-xs"
+                  )}
+                >
+                  <PlusCircle className="size-3.5 text-primary" />
+                  Sugerir Espaço
+                </Link>
+                <Link
+                  href="/lugares"
+                  className={cn(
+                    buttonVariants({ variant: "ghost", size: "sm" }),
+                    "gap-1 text-primary"
+                  )}
+                >
+                  Ver todos
+                  <ArrowRight className="size-4" />
+                </Link>
+              </div>
+            </div>
+
+            {featuredVenues.length > 0 ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {featuredVenues.map((venue) => (
+                  <Link key={venue.id} href="/lugares" className="group block">
+                    <Card className="flex h-full flex-col justify-between overflow-hidden border-border transition-all group-hover:border-sky-500/45 group-hover:shadow-sm">
+                      <div>
+                        <div className="relative h-32 w-full overflow-hidden bg-muted">
+                          {venue.image_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={venue.image_url}
+                              alt={venue.name}
+                              className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            />
+                          ) : (
+                            <div className="bg-encontro-aguas flex size-full items-center justify-center">
+                              <Store className="size-9 text-sky-300/80" />
+                            </div>
+                          )}
+
+                          <Badge
+                            variant="secondary"
+                            className="absolute top-2.5 right-2.5 border border-border/80 bg-card/95 text-foreground backdrop-blur-xs"
+                          >
+                            <MapPin className="size-3 text-sky-400" />
+                            {venue.neighborhood}
+                          </Badge>
+                        </div>
+
+                        <CardContent className="space-y-2.5 pt-3.5 pb-4">
+                          <div>
+                            <h3 className="line-clamp-1 text-base font-bold text-foreground group-hover:text-primary">
+                              {venue.name}
+                            </h3>
+                            <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                              {venue.description}
+                            </p>
+                          </div>
+
+                          {venue.services.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {venue.services.map((service) => {
+                                const config =
+                                  VENUE_BADGE_CONFIG[
+                                    service as keyof typeof VENUE_BADGE_CONFIG
+                                  ];
+                                return (
+                                  <Badge
+                                    key={service}
+                                    variant="outline"
+                                    className={cn(
+                                      "text-[10px] font-semibold",
+                                      config?.className ??
+                                        "border-border bg-muted text-foreground"
+                                    )}
+                                  >
+                                    {config?.label ?? service}
+                                  </Badge>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          <div className="space-y-0.5 border-t border-border/80 pt-2 text-[11px] text-muted-foreground">
+                            <p className="truncate">{venue.address}</p>
+                            {venue.opening_hours && (
+                              <p className="truncate text-foreground/80">
+                                Horário: {venue.opening_hours}
+                              </p>
+                            )}
+                          </div>
+                        </CardContent>
+                      </div>
+                    </Card>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <Card className="border-dashed">
+                <CardContent className="flex flex-col items-center justify-center py-8 text-center">
+                  <Store className="mb-2 size-7 text-muted-foreground/60" />
+                  <p className="text-sm font-semibold text-foreground">
+                    Guia de Lugares e Luderias em Manaus
+                  </p>
+                  <p className="mt-1 max-w-md text-xs text-muted-foreground">
+                    Conhece alguma loja que vende, aluga ou oferece mesas para
+                    jogar em Manaus? Sugira um espaço para a comunidade!
+                  </p>
+                  <Link
+                    href="/lugares"
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "mt-3 gap-1.5"
+                    )}
+                  >
+                    <Store className="size-3.5" />
+                    Explorar & Sugerir Lugares
+                  </Link>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
+
+        {/* Coluna Lateral (Direita ~1/3) */}
+        <aside className="space-y-6 lg:col-span-4">
+          <HomeRankingCard
+            monthlyTop5={monthlyTop5}
+            annualTop5={annualTop5}
+            currentMonthLabel={currentMonthLabel}
+            currentYear={currentYear}
+          />
+
+          {/* Atalhos da Comunidade */}
+          <Card>
+            <CardContent className="space-y-3 pt-5 pb-5">
+              <div>
+                <h3 className="text-sm font-bold text-foreground">
+                  Atalhos da Comunidade
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Participe ativamente da cena board game de Manaus.
+                </p>
+              </div>
+
+              <div className="grid gap-2">
+                <Link
+                  href="/mesas/nova"
+                  className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted/60"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Users className="size-4 text-primary" />
+                    Criar Mesa Presencial
+                  </span>
+                  <ArrowRight className="size-4 text-muted-foreground" />
+                </Link>
+
+                <Link
+                  href="/bazar"
+                  className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-amber-500/40 hover:bg-muted/60"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <ShoppingBag className="size-4 text-amber-400" />
+                    Anunciar no Bazar
+                  </span>
+                  <ArrowRight className="size-4 text-muted-foreground" />
+                </Link>
+
+                <Link
+                  href="/eventos"
+                  className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-amber-500/40 hover:bg-muted/60"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <CalendarDays className="size-4 text-amber-300" />
+                    Ver Eventos & Encontrões
+                  </span>
+                  <ArrowRight className="size-4 text-muted-foreground" />
+                </Link>
+
+                <Link
+                  href="/lugares"
+                  className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-sky-500/40 hover:bg-muted/60"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Store className="size-4 text-sky-400" />
+                    Sugerir Lugar em Manaus
+                  </span>
+                  <ArrowRight className="size-4 text-muted-foreground" />
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        </aside>
       </section>
     </div>
   );

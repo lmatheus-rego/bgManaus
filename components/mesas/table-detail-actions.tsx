@@ -260,23 +260,24 @@ export function TableDetailActions({
 
           {myParticipation?.status === "pending" && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-50/70 p-3 dark:bg-amber-950/30">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/15 p-3">
                 <div className="flex items-center gap-2">
-                  <Clock className="size-4 text-amber-600 dark:text-amber-400" />
-                  <span className="text-sm font-medium text-amber-900 dark:text-amber-200">
+                  <Clock className="size-4 text-amber-300" />
+                  <span className="text-sm font-medium text-amber-200">
                     Solicitação enviada
                   </span>
                 </div>
                 <Badge
                   variant="outline"
-                  className="border-amber-500/40 bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200"
+                  className="border-amber-500/40 bg-amber-500/20 text-amber-200"
                 >
                   Aguardando aprovação
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                Assim que o anfitrião aprovar sua entrada, o endereço completo e
-                o chat da mesa serão liberados automaticamente.
+                Assim que o anfitrião aprovar sua entrada, o chat da mesa (e o
+                endereço completo, quando configurado) será liberado
+                automaticamente.
               </p>
               <Button
                 type="button"
@@ -284,7 +285,7 @@ export function TableDetailActions({
                 size="sm"
                 onClick={handleCancelRequest}
                 disabled={isPending}
-                className="w-full gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                className="w-full gap-1.5 border-destructive/35 text-red-300 hover:bg-destructive/15 hover:text-red-200"
               >
                 {isPending ? (
                   <Loader2 className="size-4 animate-spin" />
@@ -298,14 +299,14 @@ export function TableDetailActions({
 
           {myParticipation?.status === "approved" && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-600/30 bg-emerald-50/70 p-3 dark:bg-emerald-950/30">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/15 p-3">
                 <div className="flex items-center gap-2">
-                  <UserCheck className="size-4 text-emerald-700 dark:text-emerald-400" />
-                  <span className="text-sm font-medium text-emerald-900 dark:text-emerald-200">
+                  <UserCheck className="size-4 text-emerald-300" />
+                  <span className="text-sm font-medium text-emerald-200">
                     Você está na mesa!
                   </span>
                 </div>
-                <Badge className="bg-emerald-700 text-white hover:bg-emerald-700">
+                <Badge className="border-emerald-500/40 bg-emerald-600 text-white hover:bg-emerald-600">
                   Vaga confirmada
                 </Badge>
               </div>
@@ -315,7 +316,7 @@ export function TableDetailActions({
                 size="sm"
                 onClick={handleCancelRequest}
                 disabled={isPending}
-                className="w-full gap-1.5 text-muted-foreground hover:text-destructive"
+                className="w-full gap-1.5 text-muted-foreground hover:border-destructive/35 hover:bg-destructive/10 hover:text-red-300"
               >
                 {isPending ? (
                   <Loader2 className="size-4 animate-spin" />
@@ -328,9 +329,9 @@ export function TableDetailActions({
           )}
 
           {myParticipation?.status === "rejected" && (
-            <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+            <div className="space-y-2 rounded-lg border border-destructive/35 bg-destructive/10 p-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-medium text-destructive">
+                <span className="text-sm font-medium text-red-300">
                   Solicitação não aprovada
                 </span>
                 <Badge variant="destructive">Recusada</Badge>

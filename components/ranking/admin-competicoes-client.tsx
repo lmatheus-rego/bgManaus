@@ -36,6 +36,7 @@ import type {
   Team,
 } from "@/types/database";
 import { GameSearchCombobox } from "@/components/games/game-search-combobox";
+import { PlayerAvatar } from "@/components/layout/player-avatar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -64,14 +65,25 @@ export interface AdminCompetitionItem extends Competition {
 export interface AdminRankingPointItem extends RankingPoint {
   profile: Pick<
     Profile,
-    "id" | "username" | "full_name" | "avatar_url" | "neighborhood"
+    | "id"
+    | "username"
+    | "full_name"
+    | "avatar_url"
+    | "avatar_preset"
+    | "neighborhood"
   > | null;
   team: Pick<Team, "id" | "name" | "avatar_url"> | null;
 }
 
 export type AdminProfileOption = Pick<
   Profile,
-  "id" | "username" | "full_name" | "avatar_url" | "neighborhood" | "role"
+  | "id"
+  | "username"
+  | "full_name"
+  | "avatar_url"
+  | "avatar_preset"
+  | "neighborhood"
+  | "role"
 >;
 
 export type AdminTeamOption = Pick<
@@ -96,17 +108,17 @@ const STATUS_OPTIONS: Array<{
   {
     value: "upcoming",
     label: "Em breve",
-    badgeClass: "border-border bg-muted text-muted-foreground",
+    badgeClass: "border-border bg-muted/60 text-muted-foreground",
   },
   {
     value: "active",
     label: "Em andamento",
-    badgeClass: "border-emerald-600/30 bg-emerald-50 text-emerald-800",
+    badgeClass: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
   },
   {
     value: "finished",
     label: "Finalizada",
-    badgeClass: "border-amber-500/40 bg-amber-50 text-amber-800",
+    badgeClass: "border-amber-500/40 bg-amber-500/15 text-amber-300",
   },
 ];
 
@@ -314,15 +326,16 @@ export function AdminCompeticoesClient({
       {/* Cabeçalho */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700">
+          <div className="flex size-10 items-center justify-center rounded-xl border border-amber-500/35 bg-amber-500/15 text-amber-300">
             <ShieldCheck className="size-5" />
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Painel de Competições e Ranking
+              Painel de Competições LABG
             </h1>
             <p className="text-sm text-muted-foreground">
-              Crie etapas mensais e lance as pontuações oficiais do BG Manaus.
+              Crie etapas mensais e lance as pontuações oficiais da Liga
+              Amazonense de Board Game (BG Manaus).
             </p>
           </div>
         </div>
@@ -837,7 +850,7 @@ export function AdminCompeticoesClient({
                                       }
                                       className={
                                         rp.placement === 1
-                                          ? "bg-amber-500 text-white"
+                                          ? "bg-amber-500 font-semibold text-amber-950"
                                           : ""
                                       }
                                     >
@@ -851,15 +864,24 @@ export function AdminCompeticoesClient({
                                 </td>
                                 <td className="px-4 py-3">
                                   <div className="flex items-center gap-2.5">
-                                    <Avatar size="sm">
-                                      <AvatarImage
-                                        src={avatarUrl}
-                                        alt={label}
+                                    {rp.profile ? (
+                                      <PlayerAvatar
+                                        name={label}
+                                        avatarUrl={rp.profile.avatar_url}
+                                        avatarPreset={rp.profile.avatar_preset}
+                                        size="sm"
                                       />
-                                      <AvatarFallback className="text-[10px]">
-                                        {getInitials(label)}
-                                      </AvatarFallback>
-                                    </Avatar>
+                                    ) : (
+                                      <Avatar size="sm">
+                                        <AvatarImage
+                                          src={avatarUrl}
+                                          alt={label}
+                                        />
+                                        <AvatarFallback className="text-[10px]">
+                                          {getInitials(label)}
+                                        </AvatarFallback>
+                                      </Avatar>
+                                    )}
                                     <div className="min-w-0">
                                       <p className="truncate font-medium text-foreground">
                                         {label}

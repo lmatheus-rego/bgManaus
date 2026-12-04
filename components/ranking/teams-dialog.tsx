@@ -19,7 +19,7 @@ import {
   leaveTeamAction,
 } from "@/actions/competicoes";
 import type { Profile, Team } from "@/types/database";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PlayerAvatar } from "@/components/layout/player-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -36,7 +36,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 export type TeamProfileSummary = Pick<
   Profile,
-  "id" | "username" | "full_name" | "avatar_url" | "neighborhood"
+  "id" | "username" | "full_name" | "avatar_url" | "avatar_preset" | "neighborhood"
 >;
 
 export interface TeamMemberWithProfile {
@@ -57,16 +57,6 @@ interface TeamsDialogProps {
   teams: TeamWithMembers[];
   currentUserId: string | null;
   isStaff: boolean;
-}
-
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .map((p) => p[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 }
 
 export function TeamsDialog({
@@ -194,7 +184,10 @@ export function TeamsDialog({
                 {team.team_members.length === 1 ? "integrante" : "integrantes"}
               </Badge>
               {isCaptain && (
-                <Badge className="gap-1 bg-amber-500/15 text-amber-800 hover:bg-amber-500/20">
+                <Badge
+                  variant="outline"
+                  className="gap-1 border-amber-500/40 bg-amber-500/15 text-amber-300"
+                >
                   <Crown className="size-3" />
                   Capitão
                 </Badge>
@@ -250,7 +243,7 @@ export function TeamsDialog({
         </div>
 
         {isConfirmingLeave && isCaptain && (
-          <p className="mt-2 rounded-lg border border-amber-500/30 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <p className="mt-2 rounded-lg border border-amber-500/35 bg-amber-500/15 px-3 py-2 text-xs text-amber-200">
             {otherMembersCount === 0
               ? "Como você é o único integrante, sair irá encerrar esta equipe."
               : "Ao sair, a capitania será transferida automaticamente para o integrante mais antigo."}
@@ -271,20 +264,18 @@ export function TeamsDialog({
                 href={profile ? `/perfil/${profile.username}` : "#"}
                 className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 py-1 pr-2.5 pl-1 text-xs transition-colors hover:bg-muted"
               >
-                <Avatar size="sm" className="size-5">
-                  <AvatarImage
-                    src={profile?.avatar_url ?? undefined}
-                    alt={displayName}
-                  />
-                  <AvatarFallback className="text-[10px]">
-                    {getInitials(displayName) || "BG"}
-                  </AvatarFallback>
-                </Avatar>
+                <PlayerAvatar
+                  name={displayName}
+                  avatarUrl={profile?.avatar_url}
+                  avatarPreset={profile?.avatar_preset}
+                  size="sm"
+                  className="size-5"
+                />
                 <span className="font-medium text-foreground">
                   @{profile?.username ?? "jogador"}
                 </span>
                 {memberIsCaptain && (
-                  <Crown className="size-3 text-amber-600" />
+                  <Crown className="size-3 text-amber-400" />
                 )}
               </Link>
             );
@@ -340,7 +331,7 @@ export function TeamsDialog({
           </DialogTitle>
           <DialogDescription>
             Crie uma equipe com seu grupo de jogatina em Manaus para disputar as
-            competições em grupo do ranking.
+            etapas em grupo do Ranking Oficial da LABG.
           </DialogDescription>
         </DialogHeader>
 

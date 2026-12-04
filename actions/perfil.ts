@@ -2,7 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { MANAUS_NEIGHBORHOODS } from "@/lib/constants/manaus";
+import {
+  DAY_PERIODS_PT,
+  HOBBY_TIME_OPTIONS,
+  isValidManausNeighborhood,
+  normalizeNeighborhood,
+  WEEKDAYS_PT,
+} from "@/lib/constants/manaus";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult, Game, Profile, UserGame } from "@/types/database";
 
@@ -15,13 +21,37 @@ const updateProfileSchema = z.object({
       (value) => value.length === 0 || value.length >= 2,
       "O nome completo deve ter pelo menos 2 caracteres."
     ),
-  neighborhood: z.enum(MANAUS_NEIGHBORHOODS, {
-    error: "Selecione um bairro válido de Manaus.",
-  }),
+  neighborhood: z
+    .string()
+    .trim()
+    .refine(
+      (val) => isValidManausNeighborhood(val),
+      "Selecione um bairro válido de Manaus."
+    ),
   bio: z
     .string()
     .trim()
     .max(500, "A bio deve ter no máximo 500 caracteres.")
+    .nullable()
+    .optional(),
+  boardgame_story: z
+    .string()
+    .trim()
+    .max(
+      1500,
+      "A história com os board games deve ter no máximo 1500 caracteres."
+    )
+    .nullable()
+    .optional(),
+  hobby_time: z
+    .string()
+    .trim()
+    .refine(
+      (val) =>
+        val.length === 0 ||
+        (HOBBY_TIME_OPTIONS as readonly string[]).includes(val),
+      "Selecione um tempo de hobby válido."
+    )
     .nullable()
     .optional(),
   favorite_mechanics: z
@@ -30,6 +60,28 @@ const updateProfileSchema = z.object({
   favorite_styles: z
     .array(z.string().trim().min(1))
     .max(15, "Selecione no máximo 15 estilos favoritos."),
+  availability_days: z
+    .array(
+      z.enum(WEEKDAYS_PT, {
+        error: "Dia da semana inválido.",
+      })
+    )
+    .max(7)
+    .optional(),
+  availability_periods: z
+    .array(
+      z.enum(DAY_PERIODS_PT, {
+        error: "Turno inválido.",
+      })
+    )
+    .max(4)
+    .optional(),
+  availability_notes: z
+    .string()
+    .trim()
+    .max(250, "As observações de horário devem ter no máximo 250 caracteres.")
+    .nullable()
+    .optional(),
   avatar_url: z
     .string()
     .trim()
@@ -37,6 +89,19 @@ const updateProfileSchema = z.object({
     .nullable()
     .optional()
     .or(z.literal("")),
+  avatar_preset: z
+    .string()
+    .trim()
+    .max(60)
+    .nullable()
+    .optional()
+    .or(z.literal("")),
+  default_address: z
+    .string()
+    .trim()
+    .max(300, "O endereço salvo deve ter no máximo 300 caracteres.")
+    .nullable()
+    .optional(),
 });
 
 const addGameSchema = z.object({
@@ -66,9 +131,16 @@ export async function updateProfileAction(input: {
   full_name: string;
   neighborhood: string;
   bio?: string | null;
+  boardgame_story?: string | null;
+  hobby_time?: string | null;
   favorite_mechanics: string[];
   favorite_styles: string[];
+  availability_days?: string[];
+  availability_periods?: string[];
+  availability_notes?: string | null;
   avatar_url?: string | null;
+  avatar_preset?: string | null;
+  default_address?: string | null;
 }): Promise<ActionResult<Profile>> {
   const parsed = updateProfileSchema.safeParse(input);
   if (!parsed.success) {
@@ -93,21 +165,37 @@ export async function updateProfileAction(input: {
   }
 
   const cleanFullName = parsed.data.full_name.trim() || null;
+  const cleanNeighborhood = normalizeNeighborhood(parsed.data.neighborhood);
   const cleanBio = parsed.data.bio?.trim() || null;
+  const cleanStory = parsed.data.boardgame_story?.trim() || null;
+  const cleanHobbyTime = parsed.data.hobby_time?.trim() || null;
+  const cleanAvailabilityNotes = parsed.data.availability_notes?.trim() || null;
   const cleanAvatar =
     parsed.data.avatar_url && parsed.data.avatar_url.trim().length > 0
       ? parsed.data.avatar_url.trim()
+      : null;
+  const cleanAvatarPreset =
+    !cleanAvatar &&
+    parsed.data.avatar_preset &&
+    parsed.data.avatar_preset.trim().length > 0
+      ? parsed.data.avatar_preset.trim()
       : null;
 
   const { data, error } = await supabase
     .from("profiles")
     .update({
       full_name: cleanFullName,
-      neighborhood: parsed.data.neighborhood,
+      neighborhood: cleanNeighborhood,
       bio: cleanBio,
+      boardgame_story: cleanStory,
+      hobby_time: cleanHobbyTime,
       favorite_mechanics: parsed.data.favorite_mechanics,
       favorite_styles: parsed.data.favorite_styles,
+      availability_days: parsed.data.availability_days ?? [],
+      availability_periods: parsed.data.availability_periods ?? [],
+      availability_notes: cleanAvailabilityNotes,
       avatar_url: cleanAvatar,
+      avatar_preset: cleanAvatarPreset,
     })
     .eq("id", user.id)
     .select("*")
@@ -121,8 +209,23 @@ export async function updateProfileAction(input: {
     };
   }
 
+  // Salvar endereço privado opcional (apenas para criação rápida de mesas)
+  const cleanDefaultAddress = parsed.data.default_address?.trim() || null;
+  try {
+    await supabase.from("profile_private_data").upsert(
+      {
+        user_id: user.id,
+        default_address: cleanDefaultAddress,
+      },
+      { onConflict: "user_id" }
+    );
+  } catch {
+    // Falha silenciosa caso a migration 0002 ainda não tenha sido aplicada
+  }
+
   revalidatePath("/meu-perfil");
   revalidatePath(`/perfil/${data.username}`);
+  revalidatePath("/mesas/nova");
   revalidatePath("/");
 
   return { success: true, data };

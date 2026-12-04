@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -18,6 +19,12 @@ import {
 } from "@/components/ranking/admin-competicoes-client";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Admin Competições LABG",
+  description:
+    "Painel de organizadores e administradores para gerenciar etapas mensais e pontuações do Ranking Oficial da LABG.",
+};
 
 export default async function AdminCompeticoesPage() {
   let isAuthenticated = false;
@@ -66,14 +73,14 @@ export default async function AdminCompeticoesPage() {
               supabase
                 .from("ranking_points")
                 .select(
-                  "*, profile:profiles(id, username, full_name, avatar_url, neighborhood), team:teams(id, name, avatar_url)"
+                  "*, profile:profiles(id, username, full_name, avatar_url, avatar_preset, neighborhood), team:teams(id, name, avatar_url)"
                 )
                 .order("placement", { ascending: true, nullsFirst: false })
                 .order("points", { ascending: false }),
               supabase
                 .from("profiles")
                 .select(
-                  "id, username, full_name, avatar_url, neighborhood, role"
+                  "id, username, full_name, avatar_url, avatar_preset, neighborhood, role"
                 )
                 .order("username", { ascending: true }),
               supabase
@@ -98,14 +105,14 @@ export default async function AdminCompeticoesPage() {
       <div className="mx-auto max-w-lg py-12">
         <Card className="border-destructive/30">
           <CardHeader className="text-center">
-            <div className="mx-auto mb-2 flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+            <div className="mx-auto mb-2 flex size-12 items-center justify-center rounded-full bg-destructive/15 text-destructive">
               <ShieldAlert className="size-6" />
             </div>
             <CardTitle className="text-xl">Acesso Restrito</CardTitle>
             <CardDescription>
               {isAuthenticated
-                ? "Esta área é exclusiva para organizadores e administradores do BG Manaus responsáveis pelo lançamento de competições e pontuações."
-                : "Você precisa estar autenticado com uma conta de organizador ou administrador para acessar o painel de competições."}
+                ? "Esta área é exclusiva para organizadores e administradores do BG Manaus responsáveis pelo lançamento de etapas e pontuações do Ranking Oficial da LABG."
+                : "Você precisa estar autenticado com uma conta de organizador ou administrador para acessar o painel de competições da LABG."}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap justify-center gap-2">

@@ -4,6 +4,8 @@ import type { Database, Game } from "@/types/database";
 
 type GameInsert = Database["public"]["Tables"]["games"]["Insert"];
 
+const BGDB_BASE_URL = "https://api.theboardgamedb.com";
+
 function normalizeNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) {
     return value;
@@ -26,6 +28,18 @@ function positiveInt(value: unknown): number | null {
   if (num === null) return null;
   const rounded = Math.round(num);
   return rounded > 0 ? rounded : null;
+}
+
+function resolveBgdbImageUrl(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const trimmed = value.trim();
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("/")) {
+    return `${BGDB_BASE_URL}${trimmed}`;
+  }
+  return `${BGDB_BASE_URL}/${trimmed}`;
 }
 
 function normalizeMechanics(value: unknown): string[] {
@@ -101,15 +115,16 @@ async function fetchFromLudopedia(
 
 async function fetchFromBoardGameDB(query: string): Promise<GameInsert[]> {
   try {
-    const url = new URL("https://theboardgamedb.com/api/v1/games");
+    const url = new URL(`${BGDB_BASE_URL}/v1/search`);
     url.searchParams.set("q", query);
     url.searchParams.set("lang", "pt");
 
     const response = await fetch(url.toString(), {
       headers: {
         Accept: "application/json",
+        "User-Agent": "BG-Manaus/2.0",
       },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(6000),
       cache: "no-store",
     });
 
@@ -120,46 +135,72 @@ async function fetchFromBoardGameDB(query: string): Promise<GameInsert[]> {
 
     const rawList = Array.isArray(payload)
       ? payload
-      : Array.isArray(payload.games)
-        ? payload.games
-        : Array.isArray(payload.data)
-          ? payload.data
+      : Array.isArray(payload.data)
+        ? payload.data
+        : Array.isArray(payload.games)
+          ? payload.games
           : [];
 
     return rawList
-      .filter((item) => (item.id || item.slug) && (item.title_pt || item.name || item.title))
+      .filter(
+        (item) =>
+          (item.id || item.slug) &&
+          (item.title_pt || item.name_pt || item.name || item.title)
+      )
       .slice(0, 12)
       .map((item): GameInsert => {
-        const rawId = String(item.id ?? item.slug);
+        const rawId = String(item.slug ?? item.id);
         const titlePt = String(
-          item.title_pt ?? item.name_pt ?? item.title ?? item.name
+          item.title_pt ?? item.name_pt ?? item.name ?? item.title
         ).trim();
         const original =
-          typeof item.original_title === "string"
-            ? item.original_title.trim()
-            : typeof item.name === "string" && item.name.trim() !== titlePt
-              ? item.name.trim()
-              : null;
+          typeof item.originalName === "string" && item.originalName.trim()
+            ? item.originalName.trim()
+            : typeof item.original_title === "string" &&
+                item.original_title.trim()
+              ? item.original_title.trim()
+              : typeof item.name === "string" && item.name.trim() !== titlePt
+                ? item.name.trim()
+                : null;
+
+        const playersObj =
+          item.players && typeof item.players === "object"
+            ? (item.players as Record<string, unknown>)
+            : null;
+        const complexityObj =
+          item.complexity && typeof item.complexity === "object"
+            ? (item.complexity as Record<string, unknown>)
+            : null;
+        const playingTimeObj =
+          item.playingTime && typeof item.playingTime === "object"
+            ? (item.playingTime as Record<string, unknown>)
+            : null;
+
+        const coverUrl =
+          resolveBgdbImageUrl(item.medium) ??
+          resolveBgdbImageUrl(item.thumbnail) ??
+          resolveBgdbImageUrl(item.image) ??
+          resolveBgdbImageUrl(item.cover_url) ??
+          resolveBgdbImageUrl(item.image_url);
 
         return {
           external_id: `bgdb:${rawId}`,
           source: "bgdb",
           title: titlePt,
           original_title: original,
-          cover_url:
-            typeof item.cover_url === "string"
-              ? item.cover_url
-              : typeof item.image_url === "string"
-                ? item.image_url
-                : typeof item.thumbnail === "string"
-                  ? item.thumbnail
-                  : null,
-          weight: clampWeight(item.weight ?? item.complexity),
-          playtime_minutes: positiveInt(
-            item.playtime_minutes ?? item.playtime ?? item.playing_time
+          cover_url: coverUrl,
+          weight: clampWeight(
+            complexityObj?.average ?? item.weight ?? item.complexity
           ),
-          min_players: positiveInt(item.min_players),
-          max_players: positiveInt(item.max_players),
+          playtime_minutes: positiveInt(
+            playingTimeObj?.max ??
+              playingTimeObj?.min ??
+              item.playtime_minutes ??
+              item.playtime ??
+              item.playing_time
+          ),
+          min_players: positiveInt(playersObj?.min ?? item.min_players),
+          max_players: positiveInt(playersObj?.max ?? item.max_players),
           mechanics: normalizeMechanics(item.mechanics),
         };
       });
@@ -170,10 +211,6 @@ async function fetchFromBoardGameDB(query: string): Promise<GameInsert[]> {
 
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get("q")?.trim() ?? "";
-
-  if (query.length < 2) {
-    return NextResponse.json({ games: [] satisfies Game[] });
-  }
 
   const hasSupabase = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -186,14 +223,29 @@ export async function GET(request: NextRequest) {
 
   try {
     const supabase = await createClient();
-    const safePattern = query.replace(/[%_]/g, "");
 
-    const { data: localGames } = await supabase
-      .from("games")
-      .select("*")
-      .or(`title.ilike.%${safePattern}%,original_title.ilike.%${safePattern}%`)
-      .order("title", { ascending: true })
-      .limit(15);
+    // Sugestões populares iniciais quando o usuário ainda não digitou >= 2 letras
+    if (query.length < 2) {
+      const { data: popularGames } = await supabase
+        .from("games")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(10);
+
+      return NextResponse.json({ games: popularGames ?? [] });
+    }
+
+    const safePattern = query.replace(/[%_,()]/g, " ").trim();
+    const { data: localGames } = safePattern
+      ? await supabase
+          .from("games")
+          .select("*")
+          .or(
+            `title.ilike.%${safePattern}%,original_title.ilike.%${safePattern}%`
+          )
+          .order("title", { ascending: true })
+          .limit(15)
+      : { data: [] as Game[] };
 
     const results: Game[] = [...(localGames ?? [])];
 
@@ -206,7 +258,7 @@ export async function GET(request: NextRequest) {
         externalCandidates.push(...ludoGames);
       }
 
-      if (results.length + externalCandidates.length < 5) {
+      if (results.length + externalCandidates.length < 8) {
         const bgdbGames = await fetchFromBoardGameDB(query);
         externalCandidates.push(...bgdbGames);
       }

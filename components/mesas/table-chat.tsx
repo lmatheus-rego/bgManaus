@@ -235,7 +235,7 @@ export function TableChat({
                         </span>
                       )}
                       {isSenderHost && (
-                        <span className="rounded bg-primary/10 px-1.5 py-0.2 text-[10px] font-medium text-primary">
+                        <span className="rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
                           Anfitrião
                         </span>
                       )}
@@ -246,8 +246,8 @@ export function TableChat({
                       className={cn(
                         "rounded-2xl px-3.5 py-2 text-sm break-words whitespace-pre-wrap",
                         isOwn
-                          ? "rounded-br-sm bg-primary text-primary-foreground"
-                          : "rounded-bl-sm border border-border bg-muted/60 text-foreground"
+                          ? "rounded-br-sm bg-primary font-medium text-primary-foreground"
+                          : "rounded-bl-sm border border-border bg-secondary text-secondary-foreground"
                       )}
                     >
                       {msg.content}

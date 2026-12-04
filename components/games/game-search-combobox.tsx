@@ -38,7 +38,7 @@ interface GameSearchComboboxProps {
 
 export function GameSearchCombobox({
   onSelect,
-  placeholder = "Buscar jogo em português (ex.: Catan, Wingspan, Azul)...",
+  placeholder = "Buscar jogo (ex.: Catan, Wingspan, Azul, Ticket to Ride)...",
   selectedGameIds = [],
   disabled = false,
   className,
@@ -46,6 +46,7 @@ export function GameSearchCombobox({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Game[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [hasError, setHasError] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -75,16 +76,15 @@ export function GameSearchCombobox({
   }, []);
 
   useEffect(() => {
-    const trimmed = query.trim();
-    if (trimmed.length < 2) {
-      setResults([]);
-      setIsLoading(false);
-      return;
-    }
+    if (!isOpen) return;
 
+    const trimmed = query.trim();
     const controller = new AbortController();
+    const delay = trimmed.length === 0 ? 50 : 300;
+
     const timer = setTimeout(async () => {
       setIsLoading(true);
+      setHasError(false);
       try {
         const res = await fetch(
           `/api/games/search?q=${encodeURIComponent(trimmed)}`,
@@ -93,26 +93,25 @@ export function GameSearchCombobox({
         if (!res.ok) throw new Error("Falha ao buscar jogos");
         const json = (await res.json()) as { games?: Game[] };
         setResults(json.games ?? []);
-        setIsOpen(true);
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
+          setHasError(true);
           setResults([]);
         }
       } finally {
         setIsLoading(false);
       }
-    }, 350);
+    }, delay);
 
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, isOpen]);
 
   function handleSelectGame(game: Game) {
     onSelect(game);
     setQuery("");
-    setResults([]);
     setIsOpen(false);
   }
 
@@ -172,30 +171,36 @@ export function GameSearchCombobox({
           type="text"
           value={query}
           disabled={disabled}
-          onFocus={() => {
-            if (query.trim().length >= 2) setIsOpen(true);
-          }}
+          onFocus={() => setIsOpen(true)}
           onChange={(e) => {
             setQuery(e.target.value);
-            if (e.target.value.trim().length >= 2) {
-              setIsOpen(true);
-            }
+            setIsOpen(true);
           }}
           placeholder={placeholder}
           className="pl-9 pr-9"
         />
         {isLoading && (
-          <Loader2 className="absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+          <Loader2 className="absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-primary" />
         )}
       </div>
 
-      {isOpen && query.trim().length >= 2 && (
-        <div className="absolute z-50 mt-1.5 w-full overflow-hidden rounded-xl border border-border bg-popover shadow-lg">
+      {isOpen && (
+        <div className="absolute z-50 mt-1.5 w-full overflow-hidden rounded-xl border border-border bg-popover shadow-xl">
+          <div className="border-b border-border/70 bg-muted/40 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+            {query.trim().length < 2
+              ? "Sugestões populares do catálogo (digite para buscar mais títulos)"
+              : `Resultados para "${query.trim()}"`}
+          </div>
           <div className="max-h-80 overflow-y-auto p-1.5">
             {isLoading && results.length === 0 ? (
               <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" />
-                Buscando no catálogo em português...
+                <Loader2 className="size-4 animate-spin text-primary" />
+                Buscando jogos no catálogo e base internacional...
+              </div>
+            ) : hasError ? (
+              <div className="py-5 text-center text-sm text-muted-foreground">
+                Não foi possível consultar o servidor agora. Use o cadastro
+                manual abaixo.
               </div>
             ) : results.length > 0 ? (
               <ul className="space-y-1">
@@ -223,7 +228,7 @@ export function GameSearchCombobox({
                               className="size-full object-cover"
                             />
                           ) : (
-                            <Dice5 className="size-5 text-muted-foreground" />
+                            <Dice5 className="size-5 text-primary/70" />
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
@@ -246,14 +251,14 @@ export function GameSearchCombobox({
                           <div className="mt-1 flex flex-wrap items-center gap-2.5 text-[11px] text-muted-foreground">
                             {(game.min_players || game.max_players) && (
                               <span className="inline-flex items-center gap-1">
-                                <Users className="size-3" />
+                                <Users className="size-3 text-primary" />
                                 {game.min_players ?? "?"}–
                                 {game.max_players ?? "?"} jog.
                               </span>
                             )}
                             {game.playtime_minutes && (
                               <span className="inline-flex items-center gap-1">
-                                <Clock className="size-3" />
+                                <Clock className="size-3 text-amber-400" />
                                 {game.playtime_minutes} min
                               </span>
                             )}
@@ -272,12 +277,12 @@ export function GameSearchCombobox({
               </ul>
             ) : (
               <div className="py-5 text-center text-sm text-muted-foreground">
-                Nenhum jogo encontrado para &ldquo;{query}&rdquo;.
+                Nenhum jogo encontrado para &ldquo;{query.trim()}&rdquo;.
               </div>
             )}
           </div>
 
-          <div className="border-t border-border bg-muted/40 p-2">
+          <div className="border-t border-border bg-muted/50 p-2">
             <Button
               type="button"
               variant="ghost"

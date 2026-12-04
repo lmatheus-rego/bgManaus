@@ -2,7 +2,7 @@
 
 import { Suspense, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2, LogIn } from "lucide-react";
 import { signInAction } from "@/actions/auth";
@@ -19,7 +19,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 function LoginFormContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirect") ?? "/";
 
@@ -36,8 +35,7 @@ function LoginFormContent() {
         return;
       }
       toast.success("Bem-vindo(a) de volta ao BG Manaus!");
-      router.push(result.data.redirectTo);
-      router.refresh();
+      window.location.assign(result.data.redirectTo);
     });
   }
 

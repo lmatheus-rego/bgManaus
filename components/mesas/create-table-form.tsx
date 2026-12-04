@@ -6,7 +6,11 @@ import Link from "next/link";
 import { toast } from "sonner";
 import {
   CalendarClock,
+  CheckCircle2,
   Dice5,
+  EyeOff,
+  Globe,
+  Home,
   Loader2,
   Lock,
   MapPin,
@@ -16,11 +20,15 @@ import {
 } from "lucide-react";
 import { createTableAction } from "@/actions/mesas";
 import {
+  ADDRESS_VISIBILITY_OPTIONS,
   DIFFICULTY_LABELS,
   DIFFICULTY_OPTIONS,
-  MANAUS_NEIGHBORHOODS,
+  MANAUS_ZONES_AND_NEIGHBORHOODS,
+  isValidManausNeighborhood,
+  normalizeNeighborhood,
 } from "@/lib/constants/manaus";
-import type { Game, TableDifficulty } from "@/types/database";
+import { cn } from "@/lib/utils";
+import type { AddressVisibility, Game, TableDifficulty } from "@/types/database";
 import { GameSearchCombobox } from "@/components/games/game-search-combobox";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -36,7 +44,9 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -44,17 +54,25 @@ import { Textarea } from "@/components/ui/textarea";
 
 interface CreateTableFormProps {
   defaultNeighborhood?: string;
+  defaultAddress?: string | null;
 }
 
-export function CreateTableForm({ defaultNeighborhood }: CreateTableFormProps) {
+export function CreateTableForm({
+  defaultNeighborhood,
+  defaultAddress,
+}: CreateTableFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
-  const initialNeighborhood = MANAUS_NEIGHBORHOODS.includes(
-    defaultNeighborhood as (typeof MANAUS_NEIGHBORHOODS)[number]
-  )
-    ? (defaultNeighborhood as string)
-    : "Adrianópolis";
+  const normalizedDefault = defaultNeighborhood
+    ? normalizeNeighborhood(defaultNeighborhood)
+    : "";
+  const initialNeighborhood =
+    normalizedDefault && isValidManausNeighborhood(normalizedDefault)
+      ? normalizedDefault
+      : "Adrianópolis";
+
+  const savedAddress = defaultAddress?.trim() || null;
 
   const [selectedGames, setSelectedGames] = useState<Game[]>([]);
   const [title, setTitle] = useState("");
@@ -65,6 +83,8 @@ export function CreateTableForm({ defaultNeighborhood }: CreateTableFormProps) {
   const [maxPlayers, setMaxPlayers] = useState("4");
   const [difficulty, setDifficulty] = useState<TableDifficulty>("medium");
   const [neighborhood, setNeighborhood] = useState(initialNeighborhood);
+  const [addressVisibility, setAddressVisibility] =
+    useState<AddressVisibility>("approved");
   const [fullAddress, setFullAddress] = useState("");
 
   function handleAddGame(game: Game) {
@@ -78,6 +98,12 @@ export function CreateTableForm({ defaultNeighborhood }: CreateTableFormProps) {
 
   function handleRemoveGame(gameId: string) {
     setSelectedGames((prev) => prev.filter((item) => item.id !== gameId));
+  }
+
+  function handleUseSavedAddress() {
+    if (!savedAddress) return;
+    setFullAddress(savedAddress);
+    toast.success("Endereço salvo preenchido no formulário.");
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -121,6 +147,16 @@ export function CreateTableForm({ defaultNeighborhood }: CreateTableFormProps) {
       return;
     }
 
+    if (
+      addressVisibility !== "neighborhood_only" &&
+      fullAddress.trim().length < 5
+    ) {
+      toast.error(
+        "Informe o endereço completo da mesa (mínimo 5 caracteres)."
+      );
+      return;
+    }
+
     startTransition(async () => {
       const result = await createTableAction({
         title,
@@ -130,7 +166,9 @@ export function CreateTableForm({ defaultNeighborhood }: CreateTableFormProps) {
         maxPlayers: Math.trunc(playersNumber),
         difficulty,
         neighborhood,
-        fullAddress,
+        addressVisibility,
+        fullAddress:
+          addressVisibility === "neighborhood_only" ? null : fullAddress,
         gameIds: selectedGames.map((g) => g.id),
       });
 
@@ -351,13 +389,13 @@ export function CreateTableForm({ defaultNeighborhood }: CreateTableFormProps) {
             Localização e Privacidade
           </CardTitle>
           <CardDescription>
-            Apenas o bairro aparece na vitrine pública. O endereço exato fica
-            protegido no servidor.
+            Escolha o bairro de Manaus e defina quem poderá ver o endereço exato
+            da partida.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-5">
           <div className="space-y-1.5">
-            <Label>Bairro público em Manaus *</Label>
+            <Label>Bairro em Manaus *</Label>
             <Select
               value={neighborhood}
               onValueChange={(value) => {
@@ -371,40 +409,173 @@ export function CreateTableForm({ defaultNeighborhood }: CreateTableFormProps) {
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {MANAUS_NEIGHBORHOODS.map((bairro) => (
-                  <SelectItem key={bairro} value={bairro}>
-                    {bairro}
-                  </SelectItem>
+                {MANAUS_ZONES_AND_NEIGHBORHOODS.map((group) => (
+                  <SelectGroup key={group.zone}>
+                    <SelectLabel className="text-xs font-semibold text-primary">
+                      {group.zone}
+                    </SelectLabel>
+                    {group.neighborhoods.map((bairro) => (
+                      <SelectItem key={bairro} value={bairro}>
+                        {bairro}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 ))}
+                <SelectGroup>
+                  <SelectLabel className="text-xs font-semibold text-primary">
+                    Outros
+                  </SelectLabel>
+                  <SelectItem value="Outros">Outros</SelectItem>
+                </SelectGroup>
               </SelectContent>
             </Select>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="table-full-address" className="flex items-center gap-1.5">
-              <Lock className="size-3.5 text-primary" />
-              Endereço exato privado *
-            </Label>
-            <Input
-              id="table-full-address"
-              required
-              minLength={5}
-              maxLength={300}
-              placeholder="Ex.: Rua Acre, 120, Condomínio Rio Negro, Bloco B, Apto 302 (ou nome do café/luderia)"
-              value={fullAddress}
-              onChange={(e) => setFullAddress(e.target.value)}
-              disabled={isPending}
-            />
-            <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-50/70 p-3 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-              <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <p>
-                <strong>Visível apenas para você e jogadores aprovados.</strong>{" "}
-                Visitantes e solicitantes pendentes veem somente o bairro{" "}
-                <strong>{neighborhood}</strong> até você aprovar a entrada na
-                mesa.
-              </p>
+            <Label>Privacidade do endereço *</Label>
+            <div
+              role="radiogroup"
+              aria-label="Privacidade do endereço"
+              className="grid gap-2.5 sm:grid-cols-3"
+            >
+              {ADDRESS_VISIBILITY_OPTIONS.map((option) => {
+                const isSelected = addressVisibility === option.value;
+                const Icon =
+                  option.value === "approved"
+                    ? Lock
+                    : option.value === "neighborhood_only"
+                      ? EyeOff
+                      : Globe;
+
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    disabled={isPending}
+                    onClick={() => setAddressVisibility(option.value)}
+                    className={cn(
+                      "flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-all",
+                      isSelected
+                        ? "border-primary bg-primary/15 text-foreground ring-1 ring-primary/40"
+                        : "border-border bg-muted/20 text-muted-foreground hover:border-border/90 hover:bg-muted/40 hover:text-foreground"
+                    )}
+                  >
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span
+                        className={cn(
+                          "inline-flex size-7 items-center justify-center rounded-lg border",
+                          isSelected
+                            ? "border-primary/40 bg-primary/20 text-primary"
+                            : "border-border bg-card text-muted-foreground"
+                        )}
+                      >
+                        <Icon className="size-3.5" />
+                      </span>
+                      {isSelected && (
+                        <CheckCircle2 className="size-4 text-primary" />
+                      )}
+                    </div>
+                    <span className="text-sm leading-snug font-semibold text-foreground">
+                      {option.label}
+                    </span>
+                    <span className="text-xs leading-relaxed text-muted-foreground">
+                      {option.description}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
+
+          {addressVisibility === "neighborhood_only" ? (
+            <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/30 p-3.5 text-xs text-muted-foreground">
+              <EyeOff className="mt-0.5 size-4 shrink-0 text-primary" />
+              <p className="leading-relaxed">
+                Somente o bairro{" "}
+                <strong className="text-foreground">{neighborhood}</strong> será
+                exibido na mesa. O endereço completo não é obrigatório — você
+                poderá combinar o ponto de encontro diretamente no chat com os
+                jogadores confirmados.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label
+                  htmlFor="table-full-address"
+                  className="flex items-center gap-1.5"
+                >
+                  {addressVisibility === "public" ? (
+                    <Globe className="size-3.5 text-emerald-400" />
+                  ) : (
+                    <Lock className="size-3.5 text-primary" />
+                  )}
+                  {addressVisibility === "public"
+                    ? "Endereço público do local *"
+                    : "Endereço exato privado *"}
+                </Label>
+
+                {savedAddress ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={isPending}
+                    onClick={handleUseSavedAddress}
+                    className="gap-1.5 border-primary/40 bg-primary/10 text-primary hover:bg-primary/20"
+                  >
+                    <Home className="size-3" />
+                    Usar endereço salvo do meu perfil
+                  </Button>
+                ) : (
+                  <Link
+                    href="/meu-perfil"
+                    className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+                  >
+                    Cadastrar endereço salvo em Meu Perfil
+                  </Link>
+                )}
+              </div>
+
+              <Input
+                id="table-full-address"
+                required
+                minLength={5}
+                maxLength={300}
+                placeholder={
+                  addressVisibility === "public"
+                    ? "Ex.: Luderia Amazônia, Av. Djalma Batista, 1661, Loja 4"
+                    : "Ex.: Rua Acre, 120, Condomínio Rio Negro, Bloco B, Apto 302"
+                }
+                value={fullAddress}
+                onChange={(e) => setFullAddress(e.target.value)}
+                disabled={isPending}
+              />
+
+              {addressVisibility === "approved" ? (
+                <div className="flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200">
+                  <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-400" />
+                  <p>
+                    <strong>Visível apenas para você e jogadores aprovados.</strong>{" "}
+                    Visitantes e solicitantes pendentes veem somente o bairro{" "}
+                    <strong>{neighborhood}</strong> até você aprovar a entrada
+                    na mesa.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+                  <Globe className="mt-0.5 size-4 shrink-0 text-emerald-400" />
+                  <p>
+                    <strong>Endereço visível publicamente.</strong> Qualquer
+                    visitante da mesa e do mapa comunitário verá este local —
+                    recomendado para luderias, cafés, shoppings e praças.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
         </CardContent>
         <CardFooter className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Link

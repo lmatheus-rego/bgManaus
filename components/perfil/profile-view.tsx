@@ -1,18 +1,27 @@
 import Link from "next/link";
 import {
   Award,
+  BookOpen,
+  CalendarClock,
+  Clock,
   Crown,
+  Dice5,
   Dices,
+  Heart,
+  Hourglass,
+  Lock,
   MapPin,
+  Scale,
   ShieldCheck,
   Sparkles,
   Trophy,
   Users,
 } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PlayerAvatar } from "@/components/layout/player-avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { normalizeNeighborhood } from "@/lib/constants/manaus";
 import { cn } from "@/lib/utils";
 import type { Profile } from "@/types/database";
 import { EditProfileDialog } from "./edit-profile-dialog";
@@ -30,6 +39,7 @@ interface ProfileViewProps {
   annualRanking: ProfileRankingInfo | null;
   currentYear: number;
   isOwnProfile: boolean;
+  defaultAddress?: string | null;
 }
 
 const ROLE_BADGE_MAP: Record<
@@ -37,14 +47,12 @@ const ROLE_BADGE_MAP: Record<
   { label: string; className: string }
 > = {
   organizer: {
-    label: "Organizador",
-    className:
-      "border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300",
+    label: "Organizador LABG",
+    className: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
   },
   admin: {
     label: "Administrador",
-    className:
-      "border-amber-500/40 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300",
+    className: "border-amber-500/40 bg-amber-500/15 text-amber-300",
   },
 };
 
@@ -55,15 +63,10 @@ export function ProfileView({
   annualRanking,
   currentYear,
   isOwnProfile,
+  defaultAddress = null,
 }: ProfileViewProps) {
   const displayName = profile.full_name || profile.username;
-  const initials = displayName
-    .split(" ")
-    .map((part) => part[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  const neighborhoodLabel = normalizeNeighborhood(profile.neighborhood);
 
   const roleBadge =
     profile.role === "admin" || profile.role === "organizer"
@@ -72,30 +75,59 @@ export function ProfileView({
 
   const ownedCount = userGames.filter((g) => g.is_owned).length;
   const wishlistCount = userGames.filter((g) => g.want_to_play).length;
+  const favoriteItems = userGames.filter((g) => g.is_favorite && g.game);
   const listingsCount = userGames.filter(
     (g) => g.listing_type !== "none"
   ).length;
 
+  const isProfileIncomplete =
+    isOwnProfile &&
+    (!profile.full_name ||
+      !profile.boardgame_story ||
+      profile.favorite_styles.length === 0 ||
+      profile.availability_days.length === 0);
+
   return (
     <div className="space-y-8">
-      {/* Cabeçalho do Jogador + Card de Ranking Anual */}
+      {/* Banner de incentivo para completar o perfil */}
+      {isProfileIncomplete && (
+        <div className="flex flex-col justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3.5 sm:flex-row sm:items-center">
+          <div className="space-y-0.5">
+            <p className="text-sm font-semibold text-amber-200">
+              Complete seu perfil de jogador em Manaus!
+            </p>
+            <p className="text-xs text-amber-200/80">
+              Adicione seu nome, avatar regional, tempo de hobby, história com
+              board games, disponibilidade de horários e um endereço privado
+              para agilizar a criação de mesas.
+            </p>
+          </div>
+          <EditProfileDialog
+            profile={profile}
+            defaultAddress={defaultAddress}
+            triggerLabel="Completar Perfil Agora"
+            triggerVariant="default"
+          />
+        </div>
+      )}
+
+      {/* Cabeçalho do Jogador + Card de Ranking Anual LABG */}
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <Card className="overflow-hidden border-border">
-          <div className="h-24 bg-gradient-to-r from-[#0F5132] via-[#146c43] to-[#D97706]/80" />
-          <CardContent className="-mt-12 space-y-5 pb-6">
+          <div className="bg-encontro-aguas bg-marajoara-subtle h-28 border-b border-border/60" />
+          <CardContent className="-mt-14 space-y-5 pb-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                <Avatar className="size-24 border-4 border-card shadow-md sm:size-28">
-                  <AvatarImage
-                    src={profile.avatar_url ?? undefined}
-                    alt={displayName}
-                  />
-                  <AvatarFallback className="bg-primary/15 text-2xl font-bold text-primary">
-                    {initials || "BG"}
-                  </AvatarFallback>
-                </Avatar>
+                <PlayerAvatar
+                  name={displayName}
+                  avatarUrl={profile.avatar_url}
+                  avatarPreset={profile.avatar_preset}
+                  size="lg"
+                  className="size-24 border-4 border-card shadow-lg sm:size-28"
+                  fallbackClassName="text-2xl"
+                />
 
-                <div className="space-y-1 pb-1">
+                <div className="space-y-1.5 pb-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-2xl font-bold tracking-tight text-foreground">
                       {displayName}
@@ -112,41 +144,83 @@ export function ProfileView({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                    <span className="font-medium text-foreground/80">
+                    <span className="font-medium text-foreground/85">
                       @{profile.username}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="size-3.5 text-primary" />
-                      {profile.neighborhood || "Manaus"} • AM
+                      {neighborhoodLabel} • Manaus/AM
                     </span>
+                    {profile.hobby_time && (
+                      <span className="inline-flex items-center gap-1 text-amber-300/90">
+                        <Hourglass className="size-3.5" />
+                        {profile.hobby_time}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
 
               {isOwnProfile && (
                 <div className="flex items-center gap-2 sm:pb-1">
-                  <EditProfileDialog profile={profile} />
+                  <EditProfileDialog
+                    profile={profile}
+                    defaultAddress={defaultAddress}
+                  />
                 </div>
               )}
             </div>
 
-            {/* Bio */}
-            {profile.bio ? (
-              <p className="max-w-3xl text-sm leading-relaxed text-foreground/90">
-                {profile.bio}
-              </p>
-            ) : isOwnProfile ? (
-              <p className="text-sm italic text-muted-foreground">
-                Você ainda não escreveu uma bio. Clique em &ldquo;Editar
-                Perfil&rdquo; para contar um pouco sobre seus jogos favoritos!
-              </p>
-            ) : null}
+            {/* Aviso privado de endereço salvo (apenas dono) */}
+            {isOwnProfile && defaultAddress && (
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                <Lock className="size-3.5 shrink-0 text-amber-400" />
+                <span>
+                  <strong className="text-foreground">
+                    Endereço salvo para mesas (privado):
+                  </strong>{" "}
+                  disponível apenas para você preencher novas mesas rapidamente.
+                </span>
+              </div>
+            )}
+
+            {/* Bio + História com o Board Game */}
+            <div className="space-y-3">
+              {profile.bio && (
+                <p className="max-w-3xl text-sm leading-relaxed text-foreground/90">
+                  {profile.bio}
+                </p>
+              )}
+
+              {profile.boardgame_story ? (
+                <div className="rounded-xl border border-border bg-muted/30 p-3.5">
+                  <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-amber-300 uppercase">
+                    <BookOpen className="size-3.5" />
+                    História com o Board Game
+                  </div>
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/90">
+                    {profile.boardgame_story}
+                  </p>
+                </div>
+              ) : (
+                isOwnProfile && (
+                  <p className="text-sm italic text-muted-foreground">
+                    Conte sua história nos tabuleiros clicando em &ldquo;Editar
+                    Perfil&rdquo;.
+                  </p>
+                )
+              )}
+            </div>
 
             {/* Métricas rápidas da ludoteca */}
-            <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+            <div className="flex flex-wrap gap-2.5 text-xs text-muted-foreground">
               <span className="rounded-lg border border-border bg-muted/40 px-3 py-1.5">
                 <strong className="text-foreground">{ownedCount}</strong> na
                 coleção
+              </span>
+              <span className="rounded-lg border border-border bg-muted/40 px-3 py-1.5">
+                <strong className="text-foreground">{favoriteItems.length}</strong>{" "}
+                favorito(s)
               </span>
               <span className="rounded-lg border border-border bg-muted/40 px-3 py-1.5">
                 <strong className="text-foreground">{wishlistCount}</strong>{" "}
@@ -154,12 +228,79 @@ export function ProfileView({
               </span>
               <span className="rounded-lg border border-border bg-muted/40 px-3 py-1.5">
                 <strong className="text-foreground">{listingsCount}</strong>{" "}
-                anúncio(s) no bazar
+                no bazar
               </span>
             </div>
 
-            {/* Mecânicas, Estilos e Equipes */}
+            {/* Disponibilidade Geral de Dias e Horários */}
+            <div className="space-y-2 border-t border-border pt-4">
+              <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <CalendarClock className="size-3.5 text-primary" />
+                Disponibilidade de Dias e Horários
+              </div>
+              {profile.availability_days.length > 0 ||
+              profile.availability_periods.length > 0 ||
+              profile.availability_notes ? (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {profile.availability_days.map((day) => (
+                      <Badge
+                        key={day}
+                        variant="outline"
+                        className="border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                      >
+                        {day}
+                      </Badge>
+                    ))}
+                    {profile.availability_periods.map((period) => (
+                      <Badge
+                        key={period}
+                        variant="outline"
+                        className="border-amber-500/35 bg-amber-500/10 text-amber-300"
+                      >
+                        {period}
+                      </Badge>
+                    ))}
+                  </div>
+                  {profile.availability_notes && (
+                    <p className="text-xs text-muted-foreground">
+                      {profile.availability_notes}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Disponibilidade ainda não informada.
+                </p>
+              )}
+            </div>
+
+            {/* Tipos de Jogos e Mecânicas Favoritas */}
             <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  <Sparkles className="size-3.5 text-amber-400" />
+                  Tipos de Jogos Favoritos
+                </div>
+                {profile.favorite_styles.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {profile.favorite_styles.map((style) => (
+                      <Badge
+                        key={style}
+                        variant="outline"
+                        className="border-amber-500/35 bg-amber-500/15 font-normal text-amber-200"
+                      >
+                        {style}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Nenhum tipo selecionado.
+                  </p>
+                )}
+              </div>
+
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                   <Dices className="size-3.5 text-primary" />
@@ -183,67 +324,36 @@ export function ProfileView({
                   </p>
                 )}
               </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  <Sparkles className="size-3.5 text-amber-600" />
-                  Estilos Favoritos
-                </div>
-                {profile.favorite_styles.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {profile.favorite_styles.map((style) => (
-                      <Badge
-                        key={style}
-                        variant="outline"
-                        className="border-amber-500/30 bg-amber-50/70 font-normal text-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
-                      >
-                        {style}
-                      </Badge>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Nenhum estilo selecionado.
-                  </p>
-                )}
-              </div>
             </div>
 
             {/* Equipes */}
             <div className="space-y-2 border-t border-border pt-4">
               <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                 <Users className="size-3.5 text-primary" />
-                Equipes na Comunidade
+                Equipes na Comunidade LABG
               </div>
               {teams.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
                   {teams.map(({ id, team }) => {
                     const isCaptain = team.captain_id === profile.id;
-                    const teamInitials = team.name
-                      .slice(0, 2)
-                      .toUpperCase();
                     return (
                       <Link
                         key={id}
                         href="/ranking"
                         className="inline-flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                       >
-                        <Avatar size="sm">
-                          <AvatarImage
-                            src={team.avatar_url ?? undefined}
-                            alt={team.name}
-                          />
-                          <AvatarFallback className="bg-primary/15 text-[10px] font-bold text-primary">
-                            {teamInitials}
-                          </AvatarFallback>
-                        </Avatar>
+                        <PlayerAvatar
+                          name={team.name}
+                          avatarUrl={team.avatar_url}
+                          size="sm"
+                        />
                         <span>{team.name}</span>
                         {isCaptain && (
                           <Badge
                             variant="secondary"
                             className="gap-0.5 px-1.5 text-[10px]"
                           >
-                            <Crown className="size-2.5 text-amber-600" />
+                            <Crown className="size-2.5 text-amber-400" />
                             Capitão
                           </Badge>
                         )}
@@ -258,7 +368,7 @@ export function ProfileView({
                     href="/ranking"
                     className="font-medium text-primary hover:underline"
                   >
-                    Explorar equipes e ranking
+                    Explorar equipes e ranking LABG
                   </Link>
                 </p>
               )}
@@ -266,17 +376,17 @@ export function ProfileView({
           </CardContent>
         </Card>
 
-        {/* Card de Posição no Ranking Anual */}
-        <Card className="flex flex-col justify-between border-amber-500/30 bg-gradient-to-b from-amber-50/60 via-card to-card dark:from-amber-950/20">
+        {/* Card de Posição no Ranking Anual LABG */}
+        <Card className="flex flex-col justify-between border-amber-500/30 bg-gradient-to-b from-amber-500/10 via-card to-card">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2 text-base font-bold">
-                <Trophy className="size-5 text-amber-600" />
-                Ranking Anual {currentYear}
+                <Trophy className="size-5 text-amber-400" />
+                Ranking LABG {currentYear}
               </CardTitle>
               <Badge
                 variant="outline"
-                className="border-amber-500/40 bg-amber-100/70 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
+                className="border-amber-500/40 bg-amber-500/15 text-amber-200"
               >
                 Temporada
               </Badge>
@@ -286,7 +396,7 @@ export function ProfileView({
           <CardContent className="flex flex-1 flex-col justify-between gap-4 pt-2">
             {annualRanking ? (
               <div className="space-y-4">
-                <div className="flex items-baseline justify-between rounded-xl border border-amber-500/20 bg-card p-4 shadow-2xs">
+                <div className="flex items-baseline justify-between rounded-xl border border-amber-500/25 bg-background/60 p-4 shadow-2xs">
                   <div>
                     <p className="text-xs font-medium text-muted-foreground">
                       Posição Geral
@@ -299,7 +409,7 @@ export function ProfileView({
                     <p className="text-xs font-medium text-muted-foreground">
                       Total de Pontos
                     </p>
-                    <p className="text-2xl font-bold text-amber-600">
+                    <p className="text-2xl font-bold text-amber-400">
                       {annualRanking.total_points}{" "}
                       <span className="text-xs font-medium text-muted-foreground">
                         pts
@@ -311,7 +421,7 @@ export function ProfileView({
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-border bg-muted/30 p-3">
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Award className="size-3.5 text-amber-600" />
+                      <Award className="size-3.5 text-amber-400" />
                       Vitórias (1º lugar)
                     </div>
                     <p className="mt-1 text-lg font-bold text-foreground">
@@ -330,14 +440,14 @@ export function ProfileView({
                 </div>
               </div>
             ) : (
-              <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/70 px-4 py-8 text-center">
+              <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background/40 px-4 py-8 text-center">
                 <Trophy className="mb-2 size-8 text-muted-foreground/60" />
                 <p className="text-sm font-semibold text-foreground">
                   Sem pontuação em {currentYear}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Participe dos campeonatos e ligas da comunidade de Manaus para
-                  entrar no ranking!
+                  Participe das etapas da Liga Amazonense de Board Game (LABG)
+                  para pontuar no ranking!
                 </p>
               </div>
             )}
@@ -349,12 +459,103 @@ export function ProfileView({
                 "w-full justify-center gap-1.5"
               )}
             >
-              <Trophy className="size-3.5 text-amber-600" />
-              Ver Ranking Completo
+              <Trophy className="size-3.5 text-amber-400" />
+              Ver Ranking LABG Completo
             </Link>
           </CardContent>
         </Card>
       </div>
+
+      {/* Seção Destacada: Jogos Favoritos */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="flex size-8 items-center justify-center rounded-lg border border-rose-500/35 bg-rose-500/15 text-rose-300">
+              <Heart className="size-4 fill-current" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-foreground">
+                Jogos Favoritos em Destaque
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Os títulos que mais representam o gosto de{" "}
+                {isOwnProfile ? "você" : displayName} na mesa.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {favoriteItems.length > 0 ? (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {favoriteItems.map((item) => {
+              const game = item.game;
+              if (!game) return null;
+              return (
+                <Card
+                  key={`fav-${item.id}`}
+                  className="border-rose-500/25 bg-gradient-to-br from-rose-500/10 via-card to-card transition-colors hover:border-rose-500/45"
+                >
+                  <CardContent className="flex items-center gap-3 p-3.5">
+                    <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                      {game.cover_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={game.cover_url}
+                          alt={game.title}
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <Dice5 className="size-6 text-rose-300" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground">
+                        {game.title}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                        {(game.min_players || game.max_players) && (
+                          <span className="inline-flex items-center gap-0.5">
+                            <Users className="size-3" />
+                            {game.min_players ?? "?"}–{game.max_players ?? "?"}
+                          </span>
+                        )}
+                        {game.playtime_minutes && (
+                          <span className="inline-flex items-center gap-0.5">
+                            <Clock className="size-3" />
+                            {game.playtime_minutes}m
+                          </span>
+                        )}
+                        {game.weight && (
+                          <span className="inline-flex items-center gap-0.5">
+                            <Scale className="size-3" />
+                            {Number(game.weight).toFixed(1)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        ) : (
+          <Card className="border-dashed bg-card/60">
+            <CardContent className="flex flex-col items-center justify-center gap-1 py-6 text-center">
+              <Heart className="size-5 text-rose-400/70" />
+              <p className="text-sm font-medium text-foreground">
+                {isOwnProfile
+                  ? "Você ainda não destacou nenhum jogo favorito"
+                  : "Este jogador ainda não destacou seus jogos favoritos"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {isOwnProfile
+                  ? "Use a barra abaixo para adicionar um jogo diretamente em Favorito ou clique no coração em qualquer jogo da sua ludoteca."
+                  : "Quando ele marcar favoritos na ludoteca, aparecerão aqui."}
+              </p>
+            </CardContent>
+          </Card>
+        )}
+      </section>
 
       {/* Ludoteca Interativa em 4 Abas */}
       <LudotecaTabs userGames={userGames} isOwnProfile={isOwnProfile} />

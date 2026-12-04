@@ -11,9 +11,12 @@ export type GameSource = "ludopedia" | "bgdb" | "manual";
 export type ListingType = "none" | "sale" | "trade" | "both";
 export type TableDifficulty = "light" | "medium" | "heavy";
 export type TableStatus = "open" | "full" | "cancelled" | "finished";
+export type AddressVisibility = "public" | "approved" | "neighborhood_only";
 export type ParticipantStatus = "pending" | "approved" | "rejected";
 export type CompetitionType = "individual" | "team";
 export type CompetitionStatus = "upcoming" | "active" | "finished";
+export type VenueService = "venda" | "aluguel" | "jogatina";
+export type VenueStatus = "pending" | "approved" | "rejected";
 
 export interface Database {
   public: {
@@ -24,10 +27,16 @@ export interface Database {
           username: string;
           full_name: string | null;
           avatar_url: string | null;
+          avatar_preset: string | null;
           neighborhood: string;
           bio: string | null;
+          boardgame_story: string | null;
+          hobby_time: string | null;
           favorite_mechanics: string[];
           favorite_styles: string[];
+          availability_days: string[];
+          availability_periods: string[];
+          availability_notes: string | null;
           role: UserRole;
           created_at: string;
         };
@@ -36,10 +45,16 @@ export interface Database {
           username: string;
           full_name?: string | null;
           avatar_url?: string | null;
+          avatar_preset?: string | null;
           neighborhood?: string;
           bio?: string | null;
+          boardgame_story?: string | null;
+          hobby_time?: string | null;
           favorite_mechanics?: string[];
           favorite_styles?: string[];
+          availability_days?: string[];
+          availability_periods?: string[];
+          availability_notes?: string | null;
           role?: UserRole;
           created_at?: string;
         };
@@ -48,14 +63,46 @@ export interface Database {
           username?: string;
           full_name?: string | null;
           avatar_url?: string | null;
+          avatar_preset?: string | null;
           neighborhood?: string;
           bio?: string | null;
+          boardgame_story?: string | null;
+          hobby_time?: string | null;
           favorite_mechanics?: string[];
           favorite_styles?: string[];
+          availability_days?: string[];
+          availability_periods?: string[];
+          availability_notes?: string | null;
           role?: UserRole;
           created_at?: string;
         };
         Relationships: [];
+      };
+      profile_private_data: {
+        Row: {
+          user_id: string;
+          default_address: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          default_address?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          default_address?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "profile_private_data_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       games: {
         Row: {
@@ -173,7 +220,11 @@ export interface Database {
           max_players: number;
           difficulty: TableDifficulty;
           neighborhood: string;
-          full_address: string;
+          full_address: string | null;
+          address_visibility: AddressVisibility;
+          public_address: string | null;
+          latitude: number | null;
+          longitude: number | null;
           status: TableStatus;
           created_at: string;
         };
@@ -187,7 +238,11 @@ export interface Database {
           max_players: number;
           difficulty: TableDifficulty;
           neighborhood: string;
-          full_address: string;
+          full_address?: string | null;
+          address_visibility?: AddressVisibility;
+          public_address?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
           status?: TableStatus;
           created_at?: string;
         };
@@ -201,7 +256,11 @@ export interface Database {
           max_players?: number;
           difficulty?: TableDifficulty;
           neighborhood?: string;
-          full_address?: string;
+          full_address?: string | null;
+          address_visibility?: AddressVisibility;
+          public_address?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
           status?: TableStatus;
           created_at?: string;
         };
@@ -576,6 +635,81 @@ export interface Database {
           },
         ];
       };
+      venues: {
+        Row: {
+          id: string;
+          name: string;
+          description: string;
+          services: string[];
+          neighborhood: string;
+          address: string;
+          latitude: number | null;
+          longitude: number | null;
+          opening_hours: string | null;
+          phone_whatsapp: string | null;
+          instagram_url: string | null;
+          website_url: string | null;
+          image_url: string | null;
+          status: VenueStatus;
+          submitted_by: string | null;
+          approved_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          description: string;
+          services?: string[];
+          neighborhood: string;
+          address: string;
+          latitude?: number | null;
+          longitude?: number | null;
+          opening_hours?: string | null;
+          phone_whatsapp?: string | null;
+          instagram_url?: string | null;
+          website_url?: string | null;
+          image_url?: string | null;
+          status?: VenueStatus;
+          submitted_by?: string | null;
+          approved_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          description?: string;
+          services?: string[];
+          neighborhood?: string;
+          address?: string;
+          latitude?: number | null;
+          longitude?: number | null;
+          opening_hours?: string | null;
+          phone_whatsapp?: string | null;
+          instagram_url?: string | null;
+          website_url?: string | null;
+          image_url?: string | null;
+          status?: VenueStatus;
+          submitted_by?: string | null;
+          approved_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "venues_submitted_by_fkey";
+            columns: ["submitted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "venues_approved_by_fkey";
+            columns: ["approved_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       v_monthly_individual_ranking: {
@@ -653,6 +787,8 @@ export interface Database {
 }
 
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+export type ProfilePrivateData =
+  Database["public"]["Tables"]["profile_private_data"]["Row"];
 export type Game = Database["public"]["Tables"]["games"]["Row"];
 export type UserGame = Database["public"]["Tables"]["user_games"]["Row"];
 export type GameTableSafe = Omit<
@@ -668,6 +804,7 @@ export type TeamMember = Database["public"]["Tables"]["team_members"]["Row"];
 export type Competition = Database["public"]["Tables"]["competitions"]["Row"];
 export type RankingPoint = Database["public"]["Tables"]["ranking_points"]["Row"];
 export type CommunityEvent = Database["public"]["Tables"]["events"]["Row"];
+export type Venue = Database["public"]["Tables"]["venues"]["Row"];
 
 export type MonthlyIndividualRanking =
   Database["public"]["Views"]["v_monthly_individual_ranking"]["Row"];
@@ -679,5 +816,7 @@ export type AnnualTeamRanking =
   Database["public"]["Views"]["v_annual_team_ranking"]["Row"];
 
 export type ActionResult<T = void> =
-  | (T extends void ? { success: true; data?: undefined } : { success: true; data: T })
+  | (T extends void
+      ? { success: true; data?: undefined }
+      : { success: true; data: T })
   | { success: false; error: string };

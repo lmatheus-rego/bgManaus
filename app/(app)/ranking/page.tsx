@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import type {
   AnnualIndividualRanking,
@@ -12,6 +13,12 @@ import {
 import type { TeamWithMembers } from "@/components/ranking/teams-dialog";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Ranking Oficial LABG",
+  description:
+    "Ranking Oficial da LABG (Liga Amazonense de Board Game) em Manaus/AM: etapas mensais e classificação geral da temporada anual.",
+};
 
 interface RankingPageProps {
   searchParams: Promise<{
@@ -119,7 +126,7 @@ export default async function RankingPage({ searchParams }: RankingPageProps) {
         supabase
           .from("teams")
           .select(
-            "*, captain:profiles!teams_captain_id_fkey(id, username, full_name, avatar_url, neighborhood), team_members(id, user_id, joined_at, profile:profiles(id, username, full_name, avatar_url, neighborhood))"
+            "*, captain:profiles!teams_captain_id_fkey(id, username, full_name, avatar_url, avatar_preset, neighborhood), team_members(id, user_id, joined_at, profile:profiles(id, username, full_name, avatar_url, avatar_preset, neighborhood))"
           )
           .order("created_at", { ascending: false }),
       ]);

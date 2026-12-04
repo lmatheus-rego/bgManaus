@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "leaflet/dist/leaflet.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -48,73 +49,41 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Tema Escuro Regional Amazônico (Rio Negro + Floresta Esmeralda + Ouro Solimões) */
 :root {
-  --background: #fafaf8;
-  --foreground: #1c1917;
-  --card: #ffffff;
-  --card-foreground: #1c1917;
-  --popover: #ffffff;
-  --popover-foreground: #1c1917;
-  --primary: #0f5132;
-  --primary-foreground: #f8faf9;
-  --secondary: #f3f1ec;
-  --secondary-foreground: #1c1917;
-  --muted: #f4f2ed;
-  --muted-foreground: #57534e;
-  --accent: #fef3c7;
-  --accent-foreground: #92400e;
-  --destructive: #dc2626;
-  --border: #e7e5e4;
-  --input: #e7e5e4;
-  --ring: #0f5132;
-  --chart-1: #0f5132;
-  --chart-2: #d97706;
-  --chart-3: #15803d;
-  --chart-4: #b45309;
-  --chart-5: #065f46;
-  --radius: 0.625rem;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #1c1917;
-  --sidebar-primary: #0f5132;
-  --sidebar-primary-foreground: #f8faf9;
-  --sidebar-accent: #f3f1ec;
-  --sidebar-accent-foreground: #1c1917;
-  --sidebar-border: #e7e5e4;
-  --sidebar-ring: #0f5132;
-}
-
-.dark {
-  --background: #111613;
-  --foreground: #f5f5f4;
-  --card: #18201b;
-  --card-foreground: #f5f5f4;
-  --popover: #18201b;
-  --popover-foreground: #f5f5f4;
-  --primary: #22c55e;
-  --primary-foreground: #052e16;
-  --secondary: #222b25;
-  --secondary-foreground: #f5f5f4;
-  --muted: #222b25;
-  --muted-foreground: #a8a29e;
-  --accent: #451a03;
-  --accent-foreground: #fde68a;
+  color-scheme: dark;
+  --background: #0b1210;
+  --foreground: #f2f6f4;
+  --card: #121c19;
+  --card-foreground: #f2f6f4;
+  --popover: #16231f;
+  --popover-foreground: #f2f6f4;
+  --primary: #10b981;
+  --primary-foreground: #032219;
+  --secondary: #192823;
+  --secondary-foreground: #e6efeb;
+  --muted: #16231f;
+  --muted-foreground: #9cb2a8;
+  --accent: #2c210b;
+  --accent-foreground: #fcd34d;
   --destructive: #ef4444;
-  --border: #2a342d;
-  --input: #2a342d;
-  --ring: #22c55e;
-  --chart-1: #22c55e;
+  --border: #233630;
+  --input: #233630;
+  --ring: #10b981;
+  --chart-1: #10b981;
   --chart-2: #f59e0b;
-  --chart-3: #16a34a;
+  --chart-3: #14b8a6;
   --chart-4: #d97706;
-  --chart-5: #10b981;
-  --sidebar: #18201b;
-  --sidebar-foreground: #f5f5f4;
-  --sidebar-primary: #22c55e;
-  --sidebar-primary-foreground: #052e16;
-  --sidebar-accent: #222b25;
-  --sidebar-accent-foreground: #f5f5f4;
-  --sidebar-border: #2a342d;
-  --sidebar-ring: #22c55e;
+  --chart-5: #34d399;
+  --radius: 0.625rem;
+  --sidebar: #101916;
+  --sidebar-foreground: #f2f6f4;
+  --sidebar-primary: #10b981;
+  --sidebar-primary-foreground: #032219;
+  --sidebar-accent: #192823;
+  --sidebar-accent-foreground: #f2f6f4;
+  --sidebar-border: #233630;
+  --sidebar-ring: #10b981;
 }
 
 @layer base {
@@ -123,8 +92,74 @@
   }
   body {
     @apply bg-background text-foreground;
+    background-image:
+      radial-gradient(circle at 12% 0%, rgba(16, 185, 129, 0.08), transparent 36%),
+      radial-gradient(circle at 88% 8%, rgba(245, 158, 11, 0.07), transparent 32%);
+    background-attachment: fixed;
   }
   html {
-    @apply font-sans;
+    @apply font-sans scroll-smooth;
   }
+}
+
+/* Textura geométrica marajoara sutil + gradiente Encontro das Águas */
+.bg-marajoara-subtle {
+  background-image:
+    repeating-linear-gradient(
+      135deg,
+      rgba(245, 158, 11, 0.045) 0px,
+      rgba(245, 158, 11, 0.045) 2px,
+      transparent 2px,
+      transparent 16px
+    ),
+    repeating-linear-gradient(
+      45deg,
+      rgba(16, 185, 129, 0.045) 0px,
+      rgba(16, 185, 129, 0.045) 2px,
+      transparent 2px,
+      transparent 16px
+    );
+}
+
+.bg-encontro-aguas {
+  background: linear-gradient(
+    125deg,
+    #071712 0%,
+    #0e2b21 48%,
+    #251b09 100%
+  );
+}
+
+/* Transição fluida entre páginas */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-enter {
+  animation: page-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Ajustes Leaflet para Tema Escuro */
+.leaflet-container {
+  background: #0b1210;
+  font-family: var(--font-sans), sans-serif;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #16231f !important;
+  color: #f2f6f4 !important;
+  border: 1px solid #233630;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55) !important;
+}
+
+.leaflet-popup-close-button {
+  color: #9cb2a8 !important;
 }

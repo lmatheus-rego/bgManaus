@@ -60,8 +60,7 @@ export default function CadastroPage() {
         router.push("/login");
       } else {
         toast.success("Cadastro concluído! Bem-vindo(a) ao BG Manaus!");
-        router.push("/");
-        router.refresh();
+        window.location.assign("/");
       }
     });
   }

@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { MANAUS_NEIGHBORHOODS } from "@/lib/constants/manaus";
+import {
+  isValidManausNeighborhood,
+  normalizeNeighborhood,
+} from "@/lib/constants/manaus";
 import type { ActionResult } from "@/types/database";
 
 const loginSchema = z.object({
@@ -31,8 +34,7 @@ const signUpSchema = z.object({
   neighborhood: z
     .string()
     .refine(
-      (val) =>
-        (MANAUS_NEIGHBORHOODS as readonly string[]).includes(val),
+      (val) => isValidManausNeighborhood(val),
       "Selecione um bairro válido de Manaus."
     ),
   email: z.string().trim().email("Informe um e-mail válido."),
@@ -136,7 +138,7 @@ export async function signUpAction(input: {
       data: {
         full_name: parsed.data.fullName,
         username: cleanUsername,
-        neighborhood: parsed.data.neighborhood,
+        neighborhood: normalizeNeighborhood(parsed.data.neighborhood),
       },
     },
   });

@@ -42,6 +42,7 @@ import {
 } from "@/lib/constants/manaus";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { optimizeImageToWebP } from "@/lib/utils/image-optimizer";
 import type { Game } from "@/types/database";
 import type { BazarListing } from "./types";
 
@@ -178,14 +179,19 @@ export function CreateListingDialog({
           continue;
         }
 
-        const safeName = sanitizeFilename(file.name);
+        const optimizedFile = await optimizeImageToWebP(file, {
+          maxDimension: 1200,
+          quality: 0.82,
+        });
+        const safeName = sanitizeFilename(optimizedFile.name);
         const filePath = `${currentUserId}/${Date.now()}-${safeName}`;
 
         const { data, error } = await supabase.storage
           .from("used-games")
-          .upload(filePath, file, {
+          .upload(filePath, optimizedFile, {
             cacheControl: "3600",
             upsert: false,
+            contentType: optimizedFile.type,
           });
 
         if (error || !data) {
@@ -396,7 +402,7 @@ export function CreateListingDialog({
                 </div>
               </div>
             ) : (
-              <div className="flex items-center rounded-lg border border-dashed border-amber-500/40 bg-amber-50/70 px-3 py-2 text-xs text-amber-900">
+              <div className="flex items-center rounded-lg border border-dashed border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs text-amber-300">
                 Anúncio exclusivo para troca entre jogadores (sem valor em R$).
               </div>
             )}

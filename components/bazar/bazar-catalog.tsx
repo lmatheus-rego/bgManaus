@@ -448,7 +448,7 @@ export function BazarCatalog({ listings, currentUserId }: BazarCatalogProps) {
                           listing.listing_type === "trade"
                             ? "bg-amber-600 text-white"
                             : listing.listing_type === "both"
-                              ? "bg-amber-500 text-amber-950"
+                              ? "bg-amber-500 text-stone-950"
                               : "bg-primary text-primary-foreground"
                         )}
                       >
@@ -476,7 +476,7 @@ export function BazarCatalog({ listings, currentUserId }: BazarCatalogProps) {
 
                     {/* Ver detalhes hover hint */}
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-end bg-gradient-to-t from-black/60 via-black/15 to-transparent p-2.5 opacity-0 transition-opacity group-hover:opacity-100">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-foreground shadow-xs">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card/95 px-2.5 py-1 text-[11px] font-semibold text-foreground shadow-xs backdrop-blur-xs">
                         <Eye className="size-3" />
                         Ver detalhes
                       </span>
@@ -496,7 +496,7 @@ export function BazarCatalog({ listings, currentUserId }: BazarCatalogProps) {
                       {listing.listing_type === "trade" ? (
                         <Badge
                           variant="outline"
-                          className="shrink-0 border-amber-500/50 bg-amber-50 font-semibold text-amber-800"
+                          className="shrink-0 border-amber-500/40 bg-amber-500/15 font-semibold text-amber-300"
                         >
                           Apenas Troca
                         </Badge>
@@ -536,7 +536,7 @@ export function BazarCatalog({ listings, currentUserId }: BazarCatalogProps) {
                     <div className="flex flex-wrap items-center gap-1.5">
                       {listing.condition && (
                         <Badge variant="outline" className="gap-1 text-xs">
-                          <Sparkles className="size-3 text-amber-600" />
+                          <Sparkles className="size-3 text-amber-400" />
                           {listing.condition}
                         </Badge>
                       )}
@@ -669,7 +669,7 @@ export function BazarCatalog({ listings, currentUserId }: BazarCatalogProps) {
                       detailsListing.listing_type === "trade"
                         ? "bg-amber-600 text-white"
                         : detailsListing.listing_type === "both"
-                          ? "bg-amber-500 text-amber-950"
+                          ? "bg-amber-500 text-stone-950"
                           : "bg-primary text-primary-foreground"
                     )}
                   >
@@ -702,7 +702,7 @@ export function BazarCatalog({ listings, currentUserId }: BazarCatalogProps) {
                           detailsGallery[activePhotoIndex] ?? detailsGallery[0]
                         }
                         alt={detailsListing.game.title}
-                        className="size-full object-contain bg-black/5"
+                        className="size-full bg-black/20 object-contain"
                       />
                       {detailsGallery.length > 1 && (
                         <>
