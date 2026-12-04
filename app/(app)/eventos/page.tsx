@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import {
   EventsBoard,
@@ -5,6 +6,12 @@ import {
 } from "@/components/eventos/events-board";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Eventos de Board Games & RPG",
+  description:
+    "Agenda de encontrões, sessões de RPG e torneios em Manaus/AM no Mesa Aberta Manaus.",
+};
 
 export default async function EventosPage() {
   let events: CommunityEventWithOrganizer[] = [];

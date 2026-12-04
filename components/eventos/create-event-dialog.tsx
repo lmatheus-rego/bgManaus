@@ -189,8 +189,8 @@ export function CreateEventDialog({
             Publicar Evento em Manaus
           </DialogTitle>
           <DialogDescription>
-            Divulgue encontrões abertos, campeonatos, dias de demonstração ou
-            noites de jogatina na comunidade manauara.
+            Divulgue encontrões de Board Games, sessões de RPG ou torneios em
+            Manaus.
           </DialogDescription>
         </DialogHeader>
 
@@ -202,7 +202,7 @@ export function CreateEventDialog({
               required
               minLength={3}
               maxLength={140}
-              placeholder="Ex.: Encontrão BG Manaus — Sábado de Jogos"
+              placeholder="Ex.: Encontrão Mesa Aberta Manaus — Board Games & RPG"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               disabled={isPending}

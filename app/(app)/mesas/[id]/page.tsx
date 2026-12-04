@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -14,11 +15,14 @@ import {
   MessageSquareLock,
   Scale,
   ShieldCheck,
+  Sparkles,
+  Swords,
   Users,
 } from "lucide-react";
 import {
   ADDRESS_VISIBILITY_LABELS,
   DIFFICULTY_LABELS,
+  GAME_TABLE_BASE_COLUMNS,
   GAME_TABLE_SAFE_COLUMNS,
   TABLE_STATUS_LABELS,
 } from "@/lib/constants/manaus";
@@ -29,6 +33,7 @@ import type {
   GameTableSafe,
   Message,
   Profile,
+  TableCategory,
   TableDifficulty,
   TableStatus,
 } from "@/types/database";
@@ -56,6 +61,33 @@ import {
 } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Detalhes da Mesa — Mesa Aberta Manaus",
+  description:
+    "Confira os detalhes, assentos e local da mesa no Mesa Aberta Manaus.",
+};
+
+const GAME_TABLE_EXTENDED_COLUMNS =
+  "id, host_id, title, description, scheduled_at, estimated_duration_minutes, max_players, difficulty, neighborhood, status, address_visibility, public_address, latitude, longitude, created_at, category, decide_on_spot" as const;
+
+const CATEGORY_SHORT_LABELS: Record<TableCategory, string> = {
+  boardgame: "Board Game",
+  rpg: "RPG de Mesa",
+  both: "BG & RPG",
+};
+
+function getCategoryBadgeClass(category: TableCategory): string {
+  switch (category) {
+    case "rpg":
+      return "border-purple-500/40 bg-purple-500/15 text-purple-300";
+    case "both":
+      return "border-amber-500/40 bg-amber-500/15 text-amber-200";
+    case "boardgame":
+    default:
+      return "border-emerald-500/35 bg-emerald-500/10 text-emerald-300";
+  }
+}
 
 interface MesaDetailPageProps {
   params: Promise<{ id: string }>;
@@ -131,17 +163,48 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
 
   const supabase = await createClient();
 
-  const { data: tableData, error: tableError } = await supabase
+  let table: GameTableSafe | null = null;
+  const resExtended = await supabase
     .from("game_tables")
-    .select(GAME_TABLE_SAFE_COLUMNS)
+    .select(GAME_TABLE_EXTENDED_COLUMNS)
     .eq("id", id)
     .maybeSingle();
 
-  if (tableError || !tableData) {
+  if (!resExtended.error && resExtended.data) {
+    table = resExtended.data as GameTableSafe;
+  } else if (resExtended.error) {
+    const resSafe = await supabase
+      .from("game_tables")
+      .select(GAME_TABLE_SAFE_COLUMNS)
+      .eq("id", id)
+      .maybeSingle();
+
+    if (!resSafe.error && resSafe.data) {
+      table = resSafe.data as GameTableSafe;
+    } else if (resSafe.error) {
+      const resBase = await supabase
+        .from("game_tables")
+        .select(GAME_TABLE_BASE_COLUMNS)
+        .eq("id", id)
+        .maybeSingle();
+
+      if (resBase.data) {
+        table = {
+          ...resBase.data,
+          address_visibility: "approved",
+          public_address: null,
+          latitude: null,
+          longitude: null,
+        };
+      }
+    }
+  }
+
+  if (!table) {
     notFound();
   }
 
-  const table = tableData as GameTableSafe;
+  const category: TableCategory = table.category ?? "boardgame";
 
   const [
     {
@@ -305,7 +368,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
           })}
         >
           <ArrowLeft className="size-4" />
-          Voltar para Mesas
+          Mesas
         </Link>
       </div>
 
@@ -322,9 +385,20 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
               </Badge>
               <Badge
                 variant="outline"
+                className={`gap-1 ${getCategoryBadgeClass(category)}`}
+              >
+                {category === "rpg" ? (
+                  <Swords className="size-3" />
+                ) : (
+                  <Dice5 className="size-3" />
+                )}
+                {CATEGORY_SHORT_LABELS[category]}
+              </Badge>
+              <Badge
+                variant="outline"
                 className={getDifficultyBadgeClass(table.difficulty)}
               >
-                Dificuldade: {DIFFICULTY_LABELS[table.difficulty]}
+                {DIFFICULTY_LABELS[table.difficulty]}
               </Badge>
               <Badge variant="secondary" className="gap-1">
                 <MapPin className="size-3 text-primary" />
@@ -420,16 +494,12 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
               <CardTitle className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2">
                   <Users className="size-5 text-primary" />
-                  Desenho da Mesa e Assentos
+                  Assentos da Mesa
                 </span>
                 <Badge variant="secondary">
                   {occupiedSeats}/{table.max_players} ocupados
                 </Badge>
               </CardTitle>
-              <CardDescription>
-                Visualização dos assentos ao redor da mesa com anfitrião,
-                jogadores confirmados e vagas disponíveis.
-              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid items-center gap-5 md:grid-cols-[auto_1fr]">
@@ -441,7 +511,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                   approvedCount={approvedParticipants.length}
                   pendingCount={pendingCount}
                   gameCoverUrl={primaryGame?.cover_url}
-                  gameTitle={primaryGame?.title}
+                  gameTitle={primaryGame?.title ?? "A decidir na hora"}
                 />
 
                 <div className="space-y-3">
@@ -526,17 +596,23 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Dice5 className="size-5 text-primary" />
-                Jogos Previstos ({games.length})
+                {games.length === 0 ? "Jogo" : `Jogos (${games.length})`}
               </CardTitle>
-              <CardDescription>
-                Títulos selecionados pelo anfitrião para esta sessão.
-              </CardDescription>
             </CardHeader>
             <CardContent>
               {games.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Nenhum jogo vinculado a esta mesa.
-                </p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Badge
+                    variant="outline"
+                    className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-200"
+                  >
+                    <Sparkles className="size-3 text-amber-400" />
+                    Jogo a decidir na hora
+                  </Badge>
+                  <span className="text-sm text-muted-foreground">
+                    O grupo decide na hora da sessão.
+                  </span>
+                </div>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {games.map((game) => (
@@ -600,17 +676,13 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <MapPin className="size-5 text-primary" />
-                Localização e Privacidade
+                Localização
               </CardTitle>
-              <CardDescription>
-                Bairro público em Manaus e regra de exibição definida pelo
-                anfitrião.
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3.5 py-2.5">
                 <span className="text-sm text-muted-foreground">
-                  Bairro em Manaus
+                  Bairro
                 </span>
                 <span className="text-sm font-semibold text-foreground">
                   {table.neighborhood}
@@ -618,64 +690,46 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
               </div>
 
               {addressVisibility === "public" ? (
-                <div className="space-y-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4">
+                <div className="space-y-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5">
                   <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-emerald-300 uppercase">
                     <Globe className="size-4" />
-                    Endereço público liberado
+                    Endereço público
                   </div>
                   <p className="text-sm font-medium text-emerald-100">
                     {resolvedAddress || table.neighborhood}
                   </p>
-                  <p className="flex items-center gap-1.5 text-xs text-emerald-300/85">
-                    <ShieldCheck className="size-3.5 shrink-0" />
-                    Local informado publicamente pelo anfitrião (ideal para
-                    luderias, cafés ou espaços abertos).
-                  </p>
                 </div>
               ) : addressVisibility === "neighborhood_only" ? (
-                <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-4">
-                  <EyeOff className="mt-0.5 size-5 shrink-0 text-amber-400" />
-                  <div className="space-y-1 text-xs">
-                    <p className="text-sm font-semibold text-foreground">
-                      Somente o bairro é exibido publicamente
-                    </p>
-                    <p className="leading-relaxed text-muted-foreground">
-                      O anfitrião optou por divulgar apenas o bairro{" "}
-                      <strong className="text-foreground">
-                        {table.neighborhood}
-                      </strong>{" "}
-                      e combinar o local exato diretamente no chat da mesa com os
-                      jogadores confirmados.
-                    </p>
-                  </div>
+                <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-3.5">
+                  <EyeOff className="mt-0.5 size-4 shrink-0 text-amber-400" />
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Apenas o bairro{" "}
+                    <strong className="text-foreground">
+                      {table.neighborhood}
+                    </strong>{" "}
+                    é exibido. O ponto de encontro é combinado no chat.
+                  </p>
                 </div>
               ) : resolvedAddress ? (
-                <div className="space-y-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4">
+                <div className="space-y-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5">
                   <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-emerald-300 uppercase">
                     <LockOpen className="size-4" />
-                    Endereço completo liberado
+                    Endereço liberado
                   </div>
                   <p className="text-sm font-medium text-emerald-100">
                     {resolvedAddress}
                   </p>
                   <p className="flex items-center gap-1.5 text-xs text-emerald-300/85">
                     <ShieldCheck className="size-3.5 shrink-0" />
-                    Visível apenas para o anfitrião e jogadores aprovados.
+                    Visível apenas para anfitrião e confirmados.
                   </p>
                 </div>
               ) : (
-                <div className="flex items-start gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4">
-                  <Lock className="mt-0.5 size-5 shrink-0 text-amber-400" />
-                  <div className="space-y-1 text-xs">
-                    <p className="text-sm font-semibold text-amber-200">
-                      Endereço exato protegido
-                    </p>
-                    <p className="leading-relaxed text-amber-200/85">
-                      Por segurança e privacidade do anfitrião, o endereço
-                      completo fica oculto e só é exibido após você entrar na
-                      sua conta e ter sua solicitação de vaga aprovada.
-                    </p>
-                  </div>
+                <div className="flex items-start gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5">
+                  <Lock className="mt-0.5 size-4 shrink-0 text-amber-400" />
+                  <p className="text-xs leading-relaxed text-amber-200/90">
+                    Endereço protegido. Liberado após sua vaga ser aprovada.
+                  </p>
                 </div>
               )}
             </CardContent>

@@ -300,8 +300,26 @@ export function getNeighborhoodCoords(neighborhood: string): {
  * `full_address` é revogado para `anon` e `authenticated`.
  * Use a RPC `get_table_address(p_table_id)` para obter o endereço exato.
  */
+export const GAME_TABLE_BASE_COLUMNS =
+  "id, host_id, title, description, scheduled_at, estimated_duration_minutes, max_players, difficulty, neighborhood, status, created_at" as const;
+
 export const GAME_TABLE_SAFE_COLUMNS =
   "id, host_id, title, description, scheduled_at, estimated_duration_minutes, max_players, difficulty, neighborhood, status, address_visibility, public_address, latitude, longitude, created_at" as const;
+
+export const TABLE_CATEGORY_OPTIONS = [
+  { value: "boardgame", label: "Board Game" },
+  { value: "rpg", label: "RPG de Mesa" },
+  { value: "both", label: "Board Game & RPG" },
+] as const;
+
+export const TABLE_CATEGORY_LABELS: Record<
+  "boardgame" | "rpg" | "both",
+  string
+> = {
+  boardgame: "Board Game",
+  rpg: "RPG de Mesa",
+  both: "Board Game & RPG",
+};
 
 export const ADDRESS_VISIBILITY_OPTIONS = [
   {
@@ -400,11 +418,15 @@ export const MECHANICS_OPTIONS = [
   "Draft de Cartas",
   "Gestão de Mão",
   "Gestão de Recursos",
+  "Investigação",
   "Leilão",
   "Movimento em Grade",
+  "Narrativa Compartilhada",
   "Negociação",
+  "Roleplay / Interpretação",
   "Rolagem de Dados",
   "Seleção de Ações",
+  "Sistema D20",
   "Tile Placement",
   "Vaza / Truco",
 ] as const;
@@ -414,6 +436,9 @@ export const STYLES_OPTIONS = [
   "Ameritrash",
   "Party Game",
   "Familiar",
+  "RPG de Mesa",
+  "One-Shot RPG",
+  "Campanha de RPG",
   "Abstrato",
   "Wargame",
   "Deckbuilder",
@@ -448,18 +473,20 @@ export const DAY_PERIODS_PT = [
 ] as const;
 
 export const VENUE_SERVICES = [
-  { value: "venda", label: "Venda de Jogos" },
+  { value: "venda", label: "Venda de Jogos & RPG" },
   { value: "aluguel", label: "Aluguel de Jogos" },
   { value: "jogatina", label: "Espaço para Jogar / Luderia" },
+  { value: "rpg", label: "Mesas de RPG" },
 ] as const;
 
 export const VENUE_SERVICE_LABELS: Record<
-  "venda" | "aluguel" | "jogatina",
+  "venda" | "aluguel" | "jogatina" | "rpg",
   string
 > = {
-  venda: "Venda de Jogos",
+  venda: "Venda de Jogos & RPG",
   aluguel: "Aluguel de Jogos",
   jogatina: "Espaço para Jogar",
+  rpg: "Mesas de RPG",
 };
 
 export const MONTHS_PT = [

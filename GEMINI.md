@@ -1,11 +1,12 @@
-# GEMINI.md — Contrato de Arquitetura BG Manaus × LABG
+# GEMINI.md — Contrato de Arquitetura Mesa Aberta Manaus × LABG
 
-Portal web da comunidade de **Board Games de Manaus/AM** e da **LABG (Liga Amazonense de Board Game)**, construído com **Next.js 15 (App Router)**, **TypeScript estrito**, **Tailwind CSS v4**, **shadcn/ui (Base UI)**, **Leaflet** e **Supabase** (Auth, PostgreSQL, Realtime e Storage), pronto para deploy na **Vercel**.
+Portal web da comunidade de **Board Games e RPG de Manaus/AM** em parceria com a **LABG (Liga Amazonense de Board Game)**, construído com **Next.js 15 (App Router)**, **TypeScript estrito**, **Tailwind CSS v4**, **shadcn/ui (Base UI)**, **Leaflet** e **Supabase** (Auth Email + Google OAuth, PostgreSQL, Realtime e Storage), pronto para deploy na **Vercel**.
 
 ---
 
 ## 1. Idioma, Tema e Identidade Visual Regional
 
+- **Marca:** **Mesa Aberta Manaus** (Board Games & RPG • Manaus/AM).
 - **Idioma obrigatório:** 100% da interface do usuário, labels, placeholders, toasts, mensagens de erro e validações devem estar em **Português do Brasil (PT-BR)**.
 - **Paleta Temática Escura Regional (Rio Negro, Floresta Amazônica & Ouro Solimões):**
   - Fundo principal: `#0B1210` (`--background`)
@@ -31,8 +32,9 @@ bgManaus/
 │   └── database.ts                  # Tipos TypeScript estritos (Database, tabelas, views, ActionResult)
 ├── lib/
 │   ├── constants/
-│   │   ├── manaus.ts                # 63 bairros de Manaus, coordenadas, GAME_TABLE_SAFE_COLUMNS, labels PT-BR
-│   │   └── avatars.ts               # 12 avatares regionais vetoriais SVG (custo zero no Storage)
+│   │   ├── manaus.ts                # 63 bairros, coordenadas, GAME_TABLE_SAFE_COLUMNS, categorias RPG/BG
+│   │   ├── avatars.ts               # 12 avatares regionais vetoriais SVG (custo zero no Storage)
+│   │   └── games-seed.ts            # Catálogo embutido (26 Board Games + 10 sistemas RPG PT-BR)
 │   ├── supabase/
 │   │   ├── client.ts                # createClient() browser + isSupabaseConfigured()
 │   │   ├── server.ts                # createClient() server SSR + createAdminClient()
@@ -41,39 +43,41 @@ bgManaus/
 │       └── image-optimizer.ts       # Otimização client-side para WebP (avatars 256px, fotos 1200px)
 ├── components/
 │   ├── ui/                          # shadcn/ui (Base UI)
-│   ├── layout/                      # AppShell (estilo portal Ludopedia), NavigationProgress, PlayerAvatar
-│   ├── map/                         # ManausMap (Leaflet dark carregado dinamicamente)
-│   ├── games/                       # GameSearchCombobox + modal cadastro manual
+│   ├── auth/                        # GoogleAuthButton (OAuth Google para login e cadastro)
+│   ├── layout/                      # AppShell (Portal Ludopedia, apelido+avatar), BrandLogo, NavigationProgress, PlayerAvatar
+│   ├── map/                         # ManausMap (Leaflet dark + fallback OpenStreetMap iframe)
+│   ├── games/                       # GameSearchCombobox (auto-persistência + modal manual BG/RPG)
 │   ├── home/                        # HomeTablesSection (assentos + mapa) e HomeRankingCard (LABG)
-│   ├── mesas/                       # Mesas, TableSeatingDiagram e chat realtime
+│   ├── mesas/                       # Mesas (BG/RPG, jogo em aberto), TableSeatingDiagram e chat realtime
 │   ├── bazar/                       # Vitrine, modal anúncio (WebP), chat privado
 │   ├── ranking/                     # Ranking mensal/anual LABG, pódio, equipes, admin
 │   ├── eventos/                     # Mural e criação de eventos
-│   ├── lugares/                     # Vitrine de lojas/luderias, solicitação e painel admin
-│   └── perfil/                      # Perfil completo, edição (avatares/endereço privado), ludoteca
+│   ├── lugares/                     # Vitrine de lojas/luderias/RPG, solicitação e painel admin
+│   └── perfil/                      # Perfil completo (edição inline + modal, avatares, endereço privado), ludoteca
 ├── actions/
 │   ├── auth.ts                      # Login, cadastro e logout
-│   ├── games.ts                     # Cadastro manual de jogo
-│   ├── mesas.ts                     # Server Actions de mesas e chat da mesa
+│   ├── games.ts                     # ensureGameInCatalogAction + cadastro manual BG/RPG
+│   ├── mesas.ts                     # Server Actions de mesas (jogo opcional, categoria RPG/BG) e chat
 │   ├── bazar.ts                     # Server Actions de bazar e mensagens privadas
 │   ├── competicoes.ts               # Server Actions de equipes, competições LABG, ranking e eventos
 │   ├── lugares.ts                   # Server Actions de lugares (solicitação e moderação admin)
-│   └── perfil.ts                    # Server Actions de perfil completo, endereço privado e ludoteca
+│   └── perfil.ts                    # Server Actions de perfil completo (com apelido), endereço privado e ludoteca
 ├── app/
 │   ├── globals.css
+│   ├── icon.svg                     # Favicon SVG Mesa Aberta Manaus
 │   ├── layout.tsx                   # RootLayout PT-BR + NavigationProgress + Toaster (dark)
-│   ├── auth/callback/route.ts
-│   ├── api/games/search/route.ts    # Cache local + Ludopedia + api.theboardgamedb.com/v1/search
-│   ├── (auth)/                      # /login, /cadastro
+│   ├── auth/callback/route.ts       # OAuth / PKCE callback com auto-heal de perfil
+│   ├── api/games/search/route.ts    # Cache local + catálogo embutido + Ludopedia + api.theboardgamedb.com/v1/search
+│   ├── (auth)/                      # /login, /cadastro (Email + Google)
 │   └── (app)/
 │       ├── layout.tsx               # AppShell com getCurrentUserAndProfile()
-│       ├── page.tsx                 # Portal Home (Eventos, Mesas com assentos/mapa, Bazar, Lugares, LABG)
+│       ├── page.tsx                 # Portal Home (Eventos, Mesas BG/RPG com assentos/mapa, Bazar, Lugares, LABG)
 │       ├── mesas/                   # /mesas, /mesas/nova, /mesas/[id]
 │       ├── bazar/                   # /bazar
 │       ├── mensagens/               # /mensagens
 │       ├── ranking/                 # /ranking (LABG Mensal e Anual)
 │       ├── eventos/                 # /eventos
-│       ├── lugares/                 # /lugares (Venda, Aluguel & Luderias em Manaus)
+│       ├── lugares/                 # /lugares (Venda, Aluguel, Luderias & RPG em Manaus)
 │       ├── admin/
 │       │   ├── competicoes/         # /admin/competicoes (admin & organizer)
 │       │   └── lugares/             # /admin/lugares (exclusivo admin)
@@ -82,7 +86,8 @@ bgManaus/
 └── supabase/
     └── migrations/
         ├── 0001_initial_schema.sql  # Schema inicial, views, RPC, RLS e Storage
-        └── 0002_evolution_schema.sql # Perfil completo, endereço privado, mesas flexíveis, venues e seed
+        ├── 0002_evolution_schema.sql # Perfil completo, endereço privado, mesas flexíveis, venues e seed
+        └── 0003_mesa_aberta_rpg.sql # Categoria BG/RPG e decide_on_spot em game_tables + seed RPG
 ```
 
 ---
@@ -93,7 +98,7 @@ bgManaus/
 2. **Server Actions para mutações:** Validação com `zod` v4 (`.issues[0]?.message`), checagem de `supabase.auth.getUser()`, `revalidatePath(...)` e retorno `ActionResult<T>`.
 3. **Privacidade Crítica de Endereço:**
    - Em `game_tables`, o `SELECT` em `full_address` é **REVOGADO** para `anon` e `authenticated`.
-   - **NUNCA** use `.select("*")` em `game_tables`. Use sempre `.select(GAME_TABLE_SAFE_COLUMNS)`.
+   - **NUNCA** use `.select("*")` em `game_tables`. Use sempre `.select(GAME_TABLE_SAFE_COLUMNS)` (ou `GAME_TABLE_BASE_COLUMNS`).
    - Para obter o endereço privado/condicional na página `/mesas/[id]`, chame `await supabase.rpc("get_table_address", { p_table_id: id })`.
    - O endereço padrão do perfil do jogador fica isolado em `profile_private_data` com RLS restrito a `auth.uid() = user_id` e serve apenas como preenchimento rápido opcional ao criar mesas.
 4. **shadcn/ui baseado em `@base-ui/react`:**
@@ -105,4 +110,4 @@ bgManaus/
    - `event-banners` (otimizado para max 1200px WebP),
    - `venue-images` (otimizado para max 1200px WebP).
    - Sempre salve arquivos sob o prefixo do usuário: `${user.id}/...`.
-6. **TypeScript Estrito:** Zero `any`, zero `@ts-ignore`, zero erros em `npx tsc --noEmit`, `npm run lint` e `npm run build`.
+6. **TypeScript Estrito:** Zero `any`, zero `@ts-ignore`, zero erros em `npx tsc --noEmit` e `npm run lint`.

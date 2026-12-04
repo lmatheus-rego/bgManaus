@@ -164,11 +164,10 @@ export function VenuesBoard({
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Lugares de Board Game em Manaus
+              Lugares & Luderias em Manaus
             </h1>
             <p className="text-sm text-muted-foreground">
-              Luderias, lojas especializadas, aluguel de jogos e cafés para jogar
-              na capital amazonense.
+              Lojas, aluguel de jogos, luderias e espaços para Board Games & RPG.
             </p>
           </div>
         </div>
@@ -367,7 +366,7 @@ export function VenuesBoard({
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {venues.length === 0
-                ? "Conhece uma loja, café ou luderia em Manaus? Seja o primeiro a sugerir!"
+                ? "Conhece uma loja, luderia ou espaço de RPG em Manaus? Seja o primeiro a sugerir!"
                 : "Tente limpar os filtros ou buscar por outro bairro."}
             </p>
             {hasActiveFilters ? (

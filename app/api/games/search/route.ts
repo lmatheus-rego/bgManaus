@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
+import { BUILT_IN_GAMES } from "@/lib/constants/games-seed";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import type { Database, Game } from "@/types/database";
 
 type GameInsert = Database["public"]["Tables"]["games"]["Insert"];
 
 const BGDB_BASE_URL = "https://api.theboardgamedb.com";
+
+function normalizeText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
 
 function normalizeNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) {
@@ -55,6 +64,24 @@ function normalizeMechanics(value: unknown): string[] {
       return "";
     })
     .filter(Boolean);
+}
+
+function toPendingGame(seed: GameInsert): Game {
+  const ext = seed.external_id ?? `manual:${seed.title}`;
+  return {
+    id: `pending:${ext}`,
+    external_id: ext,
+    source: seed.source ?? "manual",
+    title: seed.title,
+    original_title: seed.original_title ?? null,
+    cover_url: seed.cover_url ?? null,
+    weight: seed.weight ?? null,
+    playtime_minutes: seed.playtime_minutes ?? null,
+    min_players: seed.min_players ?? null,
+    max_players: seed.max_players ?? null,
+    mechanics: seed.mechanics ?? [],
+    created_at: new Date().toISOString(),
+  };
 }
 
 async function fetchFromLudopedia(
@@ -122,7 +149,7 @@ async function fetchFromBoardGameDB(query: string): Promise<GameInsert[]> {
     const response = await fetch(url.toString(), {
       headers: {
         Accept: "application/json",
-        "User-Agent": "BG-Manaus/2.0",
+        "User-Agent": "MesaAbertaManaus/1.0",
       },
       signal: AbortSignal.timeout(6000),
       cache: "no-store",
@@ -209,8 +236,48 @@ async function fetchFromBoardGameDB(query: string): Promise<GameInsert[]> {
   }
 }
 
+function mergeGameResults(base: Game[], incoming: Game[]): Game[] {
+  const seenIds = new Set(base.map((g) => g.id));
+  const seenExternal = new Set(
+    base.map((g) => g.external_id).filter(Boolean) as string[]
+  );
+  const seenTitles = new Set(base.map((g) => normalizeText(g.title)));
+
+  const merged = [...base];
+  for (const item of incoming) {
+    const ext = item.external_id;
+    const normTitle = normalizeText(item.title);
+    if (seenIds.has(item.id)) continue;
+    if (ext && seenExternal.has(ext)) continue;
+    if (seenTitles.has(normTitle)) continue;
+
+    seenIds.add(item.id);
+    if (ext) seenExternal.add(ext);
+    seenTitles.add(normTitle);
+    merged.push(item);
+  }
+  return merged;
+}
+
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get("q")?.trim() ?? "";
+  const normalizedQuery = normalizeText(query);
+
+  const builtInMatches: GameInsert[] =
+    query.length < 2
+      ? BUILT_IN_GAMES.slice(0, 12).map((g) => ({ ...g }))
+      : BUILT_IN_GAMES.filter((g) => {
+          const t = normalizeText(g.title);
+          const orig = g.original_title ? normalizeText(g.original_title) : "";
+          const isDndAlias =
+            (normalizedQuery === "d&d" || normalizedQuery === "dnd") &&
+            t.includes("dungeons");
+          return (
+            t.includes(normalizedQuery) ||
+            orig.includes(normalizedQuery) ||
+            isDndAlias
+          );
+        }).map((g) => ({ ...g }));
 
   const hasSupabase = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -218,23 +285,31 @@ export async function GET(request: NextRequest) {
   );
 
   if (!hasSupabase) {
-    return NextResponse.json({ games: [] satisfies Game[] });
+    return NextResponse.json({
+      games: builtInMatches.slice(0, 15).map(toPendingGame),
+    });
   }
 
   try {
     const supabase = await createClient();
 
-    // Sugestões populares iniciais quando o usuário ainda não digitou >= 2 letras
+    // 1. Sugestões iniciais quando o usuário ainda não digitou >= 2 caracteres
     if (query.length < 2) {
       const { data: popularGames } = await supabase
         .from("games")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(10);
+        .limit(12);
 
-      return NextResponse.json({ games: popularGames ?? [] });
+      const dbList = popularGames ?? [];
+      const combined = mergeGameResults(
+        dbList,
+        builtInMatches.map(toPendingGame)
+      );
+      return NextResponse.json({ games: combined.slice(0, 12) });
     }
 
+    // 2. Busca no banco Supabase
     const safePattern = query.replace(/[%_,()]/g, " ").trim();
     const { data: localGames } = safePattern
       ? await supabase
@@ -247,51 +322,62 @@ export async function GET(request: NextRequest) {
           .limit(15)
       : { data: [] as Game[] };
 
-    const results: Game[] = [...(localGames ?? [])];
+    let results: Game[] = [...(localGames ?? [])];
 
-    if (results.length < 5) {
-      const externalCandidates: GameInsert[] = [];
+    // 3. Coleta candidatos do catálogo embutido + APIs externas (Ludopedia / BGDB)
+    const candidateInserts: GameInsert[] = [...builtInMatches];
+
+    if (results.length + candidateInserts.length < 8) {
       const ludopediaToken = process.env.LUDOPEDIA_ACCESS_TOKEN?.trim();
-
       if (ludopediaToken) {
         const ludoGames = await fetchFromLudopedia(query, ludopediaToken);
-        externalCandidates.push(...ludoGames);
+        candidateInserts.push(...ludoGames);
       }
+      const bgdbGames = await fetchFromBoardGameDB(query);
+      candidateInserts.push(...bgdbGames);
+    } else if (results.length < 5) {
+      const bgdbGames = await fetchFromBoardGameDB(query);
+      candidateInserts.push(...bgdbGames);
+    }
 
-      if (results.length + externalCandidates.length < 8) {
-        const bgdbGames = await fetchFromBoardGameDB(query);
-        externalCandidates.push(...bgdbGames);
-      }
+    // 4. Tenta persistir candidatos no Supabase (admin ou usuário logado);
+    //    se o banco rejeitar (ex.: visitante anônimo), ainda retorna como pending!
+    if (candidateInserts.length > 0) {
+      const dedupedExternal = Array.from(
+        new Map(
+          candidateInserts
+            .filter((g) => g.external_id)
+            .map((g) => [g.external_id as string, g])
+        ).values()
+      );
 
-      if (externalCandidates.length > 0) {
-        const writer = createAdminClient() ?? supabase;
-        const dedupedExternal = Array.from(
-          new Map(
-            externalCandidates
-              .filter((g) => g.external_id)
-              .map((g) => [g.external_id as string, g])
-          ).values()
-        );
+      let persistedGames: Game[] = [];
+      const admin = createAdminClient();
+      const writer = admin ?? supabase;
 
-        if (dedupedExternal.length > 0) {
-          const { data: upserted } = await writer
-            .from("games")
-            .upsert(dedupedExternal, { onConflict: "external_id" })
-            .select("*");
+      if (dedupedExternal.length > 0) {
+        const { data: upserted } = await writer
+          .from("games")
+          .upsert(dedupedExternal, { onConflict: "external_id" })
+          .select("*");
 
-          if (upserted) {
-            for (const g of upserted) {
-              if (!results.some((existing) => existing.id === g.id)) {
-                results.push(g);
-              }
-            }
-          }
+        if (upserted && upserted.length > 0) {
+          persistedGames = upserted;
         }
       }
+
+      results = mergeGameResults(
+        results,
+        persistedGames.length > 0
+          ? persistedGames
+          : dedupedExternal.map(toPendingGame)
+      );
     }
 
     return NextResponse.json({ games: results.slice(0, 15) });
   } catch {
-    return NextResponse.json({ games: [] satisfies Game[] });
+    return NextResponse.json({
+      games: builtInMatches.slice(0, 15).map(toPendingGame),
+    });
   }
 }

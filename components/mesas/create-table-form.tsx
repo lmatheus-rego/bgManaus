@@ -14,27 +14,32 @@ import {
   Loader2,
   Lock,
   MapPin,
-  ShieldAlert,
+  Sparkles,
+  Swords,
   Users,
   X,
 } from "lucide-react";
 import { createTableAction } from "@/actions/mesas";
 import {
-  ADDRESS_VISIBILITY_OPTIONS,
   DIFFICULTY_LABELS,
   DIFFICULTY_OPTIONS,
   MANAUS_ZONES_AND_NEIGHBORHOODS,
+  TABLE_CATEGORY_OPTIONS,
   isValidManausNeighborhood,
   normalizeNeighborhood,
 } from "@/lib/constants/manaus";
 import { cn } from "@/lib/utils";
-import type { AddressVisibility, Game, TableDifficulty } from "@/types/database";
+import type {
+  AddressVisibility,
+  Game,
+  TableCategory,
+  TableDifficulty,
+} from "@/types/database";
 import { GameSearchCombobox } from "@/components/games/game-search-combobox";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -57,6 +62,28 @@ interface CreateTableFormProps {
   defaultAddress?: string | null;
 }
 
+const COMPACT_VISIBILITY_OPTIONS: Array<{
+  value: AddressVisibility;
+  label: string;
+  hint: string;
+}> = [
+  {
+    value: "approved",
+    label: "Só para aprovados",
+    hint: "Liberado ao confirmar vaga",
+  },
+  {
+    value: "neighborhood_only",
+    label: "Apenas o bairro",
+    hint: "Local combinado no chat",
+  },
+  {
+    value: "public",
+    label: "Endereço público",
+    hint: "Luderias e locais abertos",
+  },
+];
+
 export function CreateTableForm({
   defaultNeighborhood,
   defaultAddress,
@@ -74,6 +101,8 @@ export function CreateTableForm({
 
   const savedAddress = defaultAddress?.trim() || null;
 
+  const [category, setCategory] = useState<TableCategory>("boardgame");
+  const [decideOnSpot, setDecideOnSpot] = useState(false);
   const [selectedGames, setSelectedGames] = useState<Game[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -88,6 +117,7 @@ export function CreateTableForm({
   const [fullAddress, setFullAddress] = useState("");
 
   function handleAddGame(game: Game) {
+    setDecideOnSpot(false);
     setSelectedGames((prev) => {
       if (prev.some((item) => item.id === game.id)) {
         return prev;
@@ -100,22 +130,27 @@ export function CreateTableForm({
     setSelectedGames((prev) => prev.filter((item) => item.id !== gameId));
   }
 
+  function handleToggleDecideOnSpot() {
+    setDecideOnSpot((prev) => {
+      const next = !prev;
+      if (next) {
+        setSelectedGames([]);
+      }
+      return next;
+    });
+  }
+
   function handleUseSavedAddress() {
     if (!savedAddress) return;
     setFullAddress(savedAddress);
-    toast.success("Endereço salvo preenchido no formulário.");
+    toast.success("Endereço salvo preenchido.");
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (selectedGames.length === 0) {
-      toast.error("Selecione pelo menos 1 jogo para vincular à mesa.");
-      return;
-    }
-
     if (!scheduledAt) {
-      toast.error("Informe a data e o horário da partida.");
+      toast.error("Informe a data e o horário da mesa.");
       return;
     }
 
@@ -131,7 +166,7 @@ export function CreateTableForm({
       playersNumber < 2 ||
       playersNumber > 30
     ) {
-      toast.error("O total de vagas deve estar entre 2 e 30 jogadores.");
+      toast.error("Total de vagas deve ser entre 2 e 30.");
       return;
     }
 
@@ -143,7 +178,7 @@ export function CreateTableForm({
       durationNumber !== null &&
       (Number.isNaN(durationNumber) || durationNumber < 15)
     ) {
-      toast.error("A duração estimada deve ser de pelo menos 15 minutos.");
+      toast.error("Duração mínima de 15 minutos.");
       return;
     }
 
@@ -151,11 +186,11 @@ export function CreateTableForm({
       addressVisibility !== "neighborhood_only" &&
       fullAddress.trim().length < 5
     ) {
-      toast.error(
-        "Informe o endereço completo da mesa (mínimo 5 caracteres)."
-      );
+      toast.error("Informe o endereço completo (mínimo 5 caracteres).");
       return;
     }
+
+    const isDecideOnSpot = decideOnSpot || selectedGames.length === 0;
 
     startTransition(async () => {
       const result = await createTableAction({
@@ -165,11 +200,13 @@ export function CreateTableForm({
         estimatedDurationMinutes: durationNumber,
         maxPlayers: Math.trunc(playersNumber),
         difficulty,
+        category,
+        decideOnSpot: isDecideOnSpot,
         neighborhood,
         addressVisibility,
         fullAddress:
           addressVisibility === "neighborhood_only" ? null : fullAddress,
-        gameIds: selectedGames.map((g) => g.id),
+        gameIds: isDecideOnSpot ? [] : selectedGames.map((g) => g.id),
       });
 
       if (!result.success) {
@@ -177,121 +214,159 @@ export function CreateTableForm({
         return;
       }
 
-      toast.success("Mesa criada com sucesso!");
+      toast.success("Mesa publicada!");
       router.push(`/mesas/${result.data.id}`);
     });
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      {/* 1. Jogos da Mesa */}
+    <form onSubmit={handleSubmit} className="space-y-5">
+      {/* 1. Tipo e Jogos */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Dice5 className="size-5 text-primary" />
-            Jogos da Mesa
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Dice5 className="size-4 text-primary" />
+            Tipo e Jogos
           </CardTitle>
-          <CardDescription>
-            Busque em português e adicione um ou mais jogos previstos para a
-            sessão. Caso não encontre, você pode cadastrar manualmente.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <GameSearchCombobox
-            onSelect={handleAddGame}
-            selectedGameIds={selectedGames.map((g) => g.id)}
-            disabled={isPending}
-          />
-
-          {selectedGames.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              {selectedGames.map((game) => (
-                <div
-                  key={game.id}
-                  className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 py-1.5 pr-2 pl-1.5"
-                >
-                  <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-card">
-                    {game.cover_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={game.cover_url}
-                        alt={game.title}
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <Dice5 className="size-4 text-muted-foreground" />
-                    )}
-                  </div>
-                  <span className="max-w-48 truncate text-sm font-medium text-foreground">
-                    {game.title}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveGame(game.id)}
-                    disabled={isPending}
-                    aria-label={`Remover ${game.title}`}
-                    className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Nenhum jogo selecionado ainda. Adicione pelo menos 1 jogo acima.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* 2. Detalhes da Partida */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CalendarClock className="size-5 text-primary" />
-            Detalhes da Partida
-          </CardTitle>
-          <CardDescription>
-            Informe quando será a mesa, o ritmo de jogo e quantos jogadores
-            podem participar.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="table-title">Título da mesa *</Label>
+            <Label>Tipo da mesa *</Label>
+            <div
+              role="radiogroup"
+              aria-label="Tipo da mesa"
+              className="grid grid-cols-3 gap-2"
+            >
+              {TABLE_CATEGORY_OPTIONS.map((option) => {
+                const selected = category === option.value;
+                const Icon = option.value === "rpg" ? Swords : Dice5;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={isPending}
+                    onClick={() => setCategory(option.value)}
+                    className={cn(
+                      "flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors sm:text-sm",
+                      selected
+                        ? "border-primary bg-primary/15 text-primary ring-1 ring-primary/40"
+                        : "border-border bg-muted/20 text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+                    )}
+                  >
+                    <Icon className="size-3.5 shrink-0" />
+                    <span className="truncate">{option.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-muted-foreground">
+                Opcional: selecione um jogo/RPG ou deixe em aberto para o grupo
+                decidir na hora.
+              </p>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={decideOnSpot}
+                disabled={isPending}
+                onClick={handleToggleDecideOnSpot}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
+                  decideOnSpot
+                    ? "border-amber-500/60 bg-amber-500/15 text-amber-200 ring-1 ring-amber-500/30"
+                    : "border-border bg-muted/30 text-foreground hover:border-primary/40 hover:bg-muted/50"
+                )}
+              >
+                <Sparkles
+                  className={cn(
+                    "size-3.5",
+                    decideOnSpot ? "text-amber-400" : "text-muted-foreground"
+                  )}
+                />
+                Decidir jogo na hora (deixar em aberto)
+                {decideOnSpot && (
+                  <CheckCircle2 className="size-3.5 text-amber-400" />
+                )}
+              </button>
+            </div>
+
+            <GameSearchCombobox
+              onSelect={handleAddGame}
+              selectedGameIds={selectedGames.map((g) => g.id)}
+              placeholder="Buscar jogo ou RPG..."
+              disabled={isPending}
+            />
+
+            {selectedGames.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {selectedGames.map((game) => (
+                  <div
+                    key={game.id}
+                    className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 py-1 pr-2 pl-1.5"
+                  >
+                    <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-card">
+                      {game.cover_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={game.cover_url}
+                          alt={game.title}
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <Dice5 className="size-3.5 text-muted-foreground" />
+                      )}
+                    </div>
+                    <span className="max-w-44 truncate text-xs font-medium text-foreground">
+                      {game.title}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveGame(game.id)}
+                      disabled={isPending}
+                      aria-label={`Remover ${game.title}`}
+                      className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 2. Detalhes da Mesa */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <CalendarClock className="size-4 text-primary" />
+            Detalhes da Mesa
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="table-title">Título *</Label>
             <Input
               id="table-title"
               required
               minLength={3}
               maxLength={120}
-              placeholder="Ex.: Sexta de Eurogames no Parque 10"
+              placeholder="Ex.: Sexta de Board Game no Parque 10"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               disabled={isPending}
             />
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="table-description">
-              Descrição e observações (opcional)
-            </Label>
-            <Textarea
-              id="table-description"
-              rows={3}
-              maxLength={2000}
-              placeholder="Ex.: Iniciantes são bem-vindos! Explico as regras na hora. Cada um pode levar um lanche ou bebida."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              disabled={isPending}
-            />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="table-scheduled-at">
-                Data e horário (Manaus) *
-              </Label>
+              <Label htmlFor="table-scheduled-at">Data e hora *</Label>
               <Input
                 id="table-scheduled-at"
                 type="datetime-local"
@@ -303,7 +378,7 @@ export function CreateTableForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="table-duration">Duração estimada (min)</Label>
+              <Label htmlFor="table-duration">Duração (min)</Label>
               <Input
                 id="table-duration"
                 type="number"
@@ -318,7 +393,7 @@ export function CreateTableForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="table-max-players">Total de vagas *</Label>
+              <Label htmlFor="table-max-players">Vagas (2–30) *</Label>
               <div className="relative">
                 <Users className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -333,69 +408,76 @@ export function CreateTableForm({
                   className="pl-9"
                 />
               </div>
-              <p className="text-[11px] text-muted-foreground">
-                Inclui você como anfitrião (2 a 30).
-              </p>
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label>Nível de complexidade / Dificuldade *</Label>
-            <Select
-              value={difficulty}
-              onValueChange={(value) => {
-                if (
-                  value === "light" ||
-                  value === "medium" ||
-                  value === "heavy"
-                ) {
-                  setDifficulty(value);
-                }
-              }}
-              disabled={isPending}
-            >
-              <SelectTrigger className="w-full sm:w-80">
-                <SelectValue>
-                  {(val: string | null) => {
-                    if (val === "light" || val === "medium" || val === "heavy") {
-                      return DIFFICULTY_LABELS[val];
-                    }
-                    return "Selecione a dificuldade";
-                  }}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {DIFFICULTY_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    <div className="flex flex-col">
-                      <span className="font-medium">{option.label}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {option.description}
-                      </span>
-                    </div>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label>Complexidade *</Label>
+              <Select
+                value={difficulty}
+                onValueChange={(value) => {
+                  if (
+                    value === "light" ||
+                    value === "medium" ||
+                    value === "heavy"
+                  ) {
+                    setDifficulty(value);
+                  }
+                }}
+                disabled={isPending}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue>
+                    {(val: string | null) => {
+                      if (
+                        val === "light" ||
+                        val === "medium" ||
+                        val === "heavy"
+                      ) {
+                        return DIFFICULTY_LABELS[val];
+                      }
+                      return "Selecione";
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {DIFFICULTY_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="table-description">Observações (opcional)</Label>
+              <Textarea
+                id="table-description"
+                rows={2}
+                maxLength={2000}
+                placeholder="Iniciantes bem-vindos, regras na hora..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                disabled={isPending}
+              />
+            </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* 3. Localização e Privacidade */}
+      {/* 3. Local */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MapPin className="size-5 text-primary" />
-            Localização e Privacidade
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <MapPin className="size-4 text-primary" />
+            Local em Manaus
           </CardTitle>
-          <CardDescription>
-            Escolha o bairro de Manaus e defina quem poderá ver o endereço exato
-            da partida.
-          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-5">
+        <CardContent className="space-y-4">
           <div className="space-y-1.5">
-            <Label>Bairro em Manaus *</Label>
+            <Label>Bairro *</Label>
             <Select
               value={neighborhood}
               onValueChange={(value) => {
@@ -436,9 +518,9 @@ export function CreateTableForm({
             <div
               role="radiogroup"
               aria-label="Privacidade do endereço"
-              className="grid gap-2.5 sm:grid-cols-3"
+              className="grid gap-2 sm:grid-cols-3"
             >
-              {ADDRESS_VISIBILITY_OPTIONS.map((option) => {
+              {COMPACT_VISIBILITY_OPTIONS.map((option) => {
                 const isSelected = addressVisibility === option.value;
                 const Icon =
                   option.value === "approved"
@@ -456,65 +538,39 @@ export function CreateTableForm({
                     disabled={isPending}
                     onClick={() => setAddressVisibility(option.value)}
                     className={cn(
-                      "flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-all",
+                      "flex items-start gap-2.5 rounded-xl border p-3 text-left transition-all",
                       isSelected
                         ? "border-primary bg-primary/15 text-foreground ring-1 ring-primary/40"
-                        : "border-border bg-muted/20 text-muted-foreground hover:border-border/90 hover:bg-muted/40 hover:text-foreground"
+                        : "border-border bg-muted/20 text-muted-foreground hover:bg-muted/40 hover:text-foreground"
                     )}
                   >
-                    <div className="flex w-full items-center justify-between gap-2">
-                      <span
-                        className={cn(
-                          "inline-flex size-7 items-center justify-center rounded-lg border",
-                          isSelected
-                            ? "border-primary/40 bg-primary/20 text-primary"
-                            : "border-border bg-card text-muted-foreground"
-                        )}
-                      >
-                        <Icon className="size-3.5" />
-                      </span>
-                      {isSelected && (
-                        <CheckCircle2 className="size-4 text-primary" />
+                    <Icon
+                      className={cn(
+                        "mt-0.5 size-4 shrink-0",
+                        isSelected ? "text-primary" : "text-muted-foreground"
                       )}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-foreground sm:text-sm">
+                        {option.label}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {option.hint}
+                      </p>
                     </div>
-                    <span className="text-sm leading-snug font-semibold text-foreground">
-                      {option.label}
-                    </span>
-                    <span className="text-xs leading-relaxed text-muted-foreground">
-                      {option.description}
-                    </span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {addressVisibility === "neighborhood_only" ? (
-            <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/30 p-3.5 text-xs text-muted-foreground">
-              <EyeOff className="mt-0.5 size-4 shrink-0 text-primary" />
-              <p className="leading-relaxed">
-                Somente o bairro{" "}
-                <strong className="text-foreground">{neighborhood}</strong> será
-                exibido na mesa. O endereço completo não é obrigatório — você
-                poderá combinar o ponto de encontro diretamente no chat com os
-                jogadores confirmados.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
+          {addressVisibility !== "neighborhood_only" && (
+            <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label
-                  htmlFor="table-full-address"
-                  className="flex items-center gap-1.5"
-                >
-                  {addressVisibility === "public" ? (
-                    <Globe className="size-3.5 text-emerald-400" />
-                  ) : (
-                    <Lock className="size-3.5 text-primary" />
-                  )}
+                <Label htmlFor="table-full-address">
                   {addressVisibility === "public"
-                    ? "Endereço público do local *"
-                    : "Endereço exato privado *"}
+                    ? "Endereço público *"
+                    : "Endereço privado *"}
                 </Label>
 
                 {savedAddress ? (
@@ -527,14 +583,14 @@ export function CreateTableForm({
                     className="gap-1.5 border-primary/40 bg-primary/10 text-primary hover:bg-primary/20"
                   >
                     <Home className="size-3" />
-                    Usar endereço salvo do meu perfil
+                    Usar endereço salvo
                   </Button>
                 ) : (
                   <Link
                     href="/meu-perfil"
-                    className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+                    className="text-xs text-muted-foreground hover:text-primary hover:underline"
                   >
-                    Cadastrar endereço salvo em Meu Perfil
+                    Salvar endereço no perfil
                   </Link>
                 )}
               </div>
@@ -546,34 +602,13 @@ export function CreateTableForm({
                 maxLength={300}
                 placeholder={
                   addressVisibility === "public"
-                    ? "Ex.: Luderia Amazônia, Av. Djalma Batista, 1661, Loja 4"
-                    : "Ex.: Rua Acre, 120, Condomínio Rio Negro, Bloco B, Apto 302"
+                    ? "Ex.: Av. Djalma Batista, 1661 — Luderia"
+                    : "Ex.: Rua Acre, 120, Bloco B, Apto 302"
                 }
                 value={fullAddress}
                 onChange={(e) => setFullAddress(e.target.value)}
                 disabled={isPending}
               />
-
-              {addressVisibility === "approved" ? (
-                <div className="flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200">
-                  <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-400" />
-                  <p>
-                    <strong>Visível apenas para você e jogadores aprovados.</strong>{" "}
-                    Visitantes e solicitantes pendentes veem somente o bairro{" "}
-                    <strong>{neighborhood}</strong> até você aprovar a entrada
-                    na mesa.
-                  </p>
-                </div>
-              ) : (
-                <div className="flex items-start gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-200">
-                  <Globe className="mt-0.5 size-4 shrink-0 text-emerald-400" />
-                  <p>
-                    <strong>Endereço visível publicamente.</strong> Qualquer
-                    visitante da mesa e do mapa comunitário verá este local —
-                    recomendado para luderias, cafés, shoppings e praças.
-                  </p>
-                </div>
-              )}
             </div>
           )}
         </CardContent>

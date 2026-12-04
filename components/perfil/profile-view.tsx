@@ -25,6 +25,7 @@ import { normalizeNeighborhood } from "@/lib/constants/manaus";
 import { cn } from "@/lib/utils";
 import type { Profile } from "@/types/database";
 import { EditProfileDialog } from "./edit-profile-dialog";
+import { InlineProfileEditor } from "./inline-profile-editor";
 import { LudotecaTabs } from "./ludoteca-tabs";
 import type {
   ProfileRankingInfo,
@@ -80,12 +81,17 @@ export function ProfileView({
     (g) => g.listing_type !== "none"
   ).length;
 
+  const favoriteStyles = profile.favorite_styles ?? [];
+  const favoriteMechanics = profile.favorite_mechanics ?? [];
+  const availabilityDays = profile.availability_days ?? [];
+  const availabilityPeriods = profile.availability_periods ?? [];
+
   const isProfileIncomplete =
     isOwnProfile &&
     (!profile.full_name ||
       !profile.boardgame_story ||
-      profile.favorite_styles.length === 0 ||
-      profile.availability_days.length === 0);
+      favoriteStyles.length === 0 ||
+      availabilityDays.length === 0);
 
   return (
     <div className="space-y-8">
@@ -94,18 +100,17 @@ export function ProfileView({
         <div className="flex flex-col justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3.5 sm:flex-row sm:items-center">
           <div className="space-y-0.5">
             <p className="text-sm font-semibold text-amber-200">
-              Complete seu perfil de jogador em Manaus!
+              Complete seu perfil no Mesa Aberta Manaus!
             </p>
             <p className="text-xs text-amber-200/80">
-              Adicione seu nome, avatar regional, tempo de hobby, história com
-              board games, disponibilidade de horários e um endereço privado
-              para agilizar a criação de mesas.
+              Preencha seus dados abaixo (avatar, apelido, história com jogos &
+              RPG, disponibilidade e endereço privado para mesas).
             </p>
           </div>
           <EditProfileDialog
             profile={profile}
             defaultAddress={defaultAddress}
-            triggerLabel="Completar Perfil Agora"
+            triggerLabel="Editar no Modal"
             triggerVariant="default"
           />
         </div>
@@ -196,7 +201,7 @@ export function ProfileView({
                 <div className="rounded-xl border border-border bg-muted/30 p-3.5">
                   <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-amber-300 uppercase">
                     <BookOpen className="size-3.5" />
-                    História com o Board Game
+                    História com Board Games & RPG
                   </div>
                   <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/90">
                     {profile.boardgame_story}
@@ -205,8 +210,8 @@ export function ProfileView({
               ) : (
                 isOwnProfile && (
                   <p className="text-sm italic text-muted-foreground">
-                    Conte sua história nos tabuleiros clicando em &ldquo;Editar
-                    Perfil&rdquo;.
+                    Conte sua história nos tabuleiros e mesas de RPG clicando em
+                    &ldquo;Editar Meus Dados&rdquo;.
                   </p>
                 )
               )}
@@ -238,12 +243,12 @@ export function ProfileView({
                 <CalendarClock className="size-3.5 text-primary" />
                 Disponibilidade de Dias e Horários
               </div>
-              {profile.availability_days.length > 0 ||
-              profile.availability_periods.length > 0 ||
+              {availabilityDays.length > 0 ||
+              availabilityPeriods.length > 0 ||
               profile.availability_notes ? (
                 <div className="space-y-2">
                   <div className="flex flex-wrap gap-1.5">
-                    {profile.availability_days.map((day) => (
+                    {availabilityDays.map((day) => (
                       <Badge
                         key={day}
                         variant="outline"
@@ -252,7 +257,7 @@ export function ProfileView({
                         {day}
                       </Badge>
                     ))}
-                    {profile.availability_periods.map((period) => (
+                    {availabilityPeriods.map((period) => (
                       <Badge
                         key={period}
                         variant="outline"
@@ -282,9 +287,9 @@ export function ProfileView({
                   <Sparkles className="size-3.5 text-amber-400" />
                   Tipos de Jogos Favoritos
                 </div>
-                {profile.favorite_styles.length > 0 ? (
+                {favoriteStyles.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
-                    {profile.favorite_styles.map((style) => (
+                    {favoriteStyles.map((style) => (
                       <Badge
                         key={style}
                         variant="outline"
@@ -306,9 +311,9 @@ export function ProfileView({
                   <Dices className="size-3.5 text-primary" />
                   Mecânicas Favoritas
                 </div>
-                {profile.favorite_mechanics.length > 0 ? (
+                {favoriteMechanics.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
-                    {profile.favorite_mechanics.map((mech) => (
+                    {favoriteMechanics.map((mech) => (
                       <Badge
                         key={mech}
                         variant="secondary"
@@ -465,6 +470,15 @@ export function ProfileView({
           </CardContent>
         </Card>
       </div>
+
+      {/* Edição direta na página para o próprio jogador */}
+      {isOwnProfile && (
+        <InlineProfileEditor
+          profile={profile}
+          defaultAddress={defaultAddress}
+          defaultOpen={isProfileIncomplete}
+        />
+      )}
 
       {/* Seção Destacada: Jogos Favoritos */}
       <section className="space-y-3">

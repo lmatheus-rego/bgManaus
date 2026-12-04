@@ -7,9 +7,9 @@ import { VenuesBoard } from "@/components/lugares/venues-board";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Lugares em Manaus",
+  title: "Lugares e Luderias",
   description:
-    "Descubra luderias, lojas de board games, aluguel de jogos e espaços para jogar em Manaus/AM.",
+    "Luderias, lojas, aluguel de jogos e espaços para Board Games & RPG no Mesa Aberta Manaus.",
 };
 
 interface LugaresPageProps {

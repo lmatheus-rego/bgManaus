@@ -16,6 +16,7 @@ import {
 import { HomeRankingCard } from "@/components/home/home-ranking-card";
 import { HomeTablesSection } from "@/components/home/home-tables-section";
 import type { HomeRankingPlayer, HomeTableItem } from "@/components/home/types";
+import { VENUE_SERVICE_BADGES } from "@/components/lugares/venue-helpers";
 import type { ManausMapMarker } from "@/components/map/manaus-map";
 import type { SeatingPlayer } from "@/components/mesas/table-seating-diagram";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +24,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   formatBRL,
+  GAME_TABLE_BASE_COLUMNS,
   GAME_TABLE_SAFE_COLUMNS,
   getNeighborhoodCoords,
   LISTING_TYPE_LABELS,
@@ -86,23 +88,54 @@ interface ProfileSummaryRow {
   avatar_preset: string | null;
 }
 
-const VENUE_BADGE_CONFIG: Record<
-  "venda" | "aluguel" | "jogatina",
-  { label: string; className: string }
-> = {
-  venda: {
-    label: "Venda",
-    className: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
-  },
-  aluguel: {
-    label: "Aluguel",
-    className: "border-amber-500/40 bg-amber-500/15 text-amber-300",
-  },
-  jogatina: {
-    label: "Espaço para Jogar",
-    className: "border-sky-500/40 bg-sky-500/15 text-sky-300",
-  },
-};
+async function fetchHomeTables(
+  supabase: Awaited<ReturnType<typeof createClient>>
+): Promise<GameTableSafe[]> {
+  const resFull = await supabase
+    .from("game_tables")
+    .select(`${GAME_TABLE_SAFE_COLUMNS}, category, decide_on_spot`)
+    .in("status", ["open", "full"])
+    .order("scheduled_at", { ascending: false })
+    .limit(12)
+    .returns<GameTableSafe[]>();
+
+  if (!resFull.error && resFull.data) {
+    return resFull.data;
+  }
+
+  const resSafe = await supabase
+    .from("game_tables")
+    .select(GAME_TABLE_SAFE_COLUMNS)
+    .in("status", ["open", "full"])
+    .order("scheduled_at", { ascending: false })
+    .limit(12)
+    .returns<GameTableSafe[]>();
+
+  if (!resSafe.error && resSafe.data) {
+    return resSafe.data.map((t) => ({
+      ...t,
+      category: t.category ?? "boardgame",
+      decide_on_spot: t.decide_on_spot ?? false,
+    }));
+  }
+
+  const resBase = await supabase
+    .from("game_tables")
+    .select(GAME_TABLE_BASE_COLUMNS)
+    .in("status", ["open", "full"])
+    .order("scheduled_at", { ascending: false })
+    .limit(12);
+
+  return (resBase.data ?? []).map((t) => ({
+    ...t,
+    address_visibility: "approved",
+    public_address: null,
+    latitude: null,
+    longitude: null,
+    category: "boardgame",
+    decide_on_spot: false,
+  }));
+}
 
 function getManausCurrentYearMonth(): { year: number; month: number } {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -207,7 +240,7 @@ async function loadPortalHomeData() {
 
     const [
       eventsRes,
-      tablesRes,
+      tablesList,
       monthlyRankingRes,
       annualRankingRes,
       bazarRes,
@@ -219,12 +252,7 @@ async function loadPortalHomeData() {
         .gte("event_date", nowIso)
         .order("event_date", { ascending: true })
         .limit(8),
-      supabase
-        .from("game_tables")
-        .select(GAME_TABLE_SAFE_COLUMNS)
-        .in("status", ["open", "full"])
-        .order("scheduled_at", { ascending: false })
-        .limit(12),
+      fetchHomeTables(supabase),
       supabase
         .from("v_monthly_individual_ranking")
         .select("*")
@@ -253,9 +281,7 @@ async function loadPortalHomeData() {
         .order("created_at", { ascending: false }),
     ]);
 
-    const rawTables = sortTablesUpcomingFirst(
-      (tablesRes.data ?? []) as GameTableSafe[]
-    );
+    const rawTables = sortTablesUpcomingFirst(tablesList);
     const monthlyRows = (monthlyRankingRes.data ??
       []) as MonthlyIndividualRanking[];
     const annualRows = (annualRankingRes.data ??
@@ -454,7 +480,7 @@ export default async function DashboardHomePage() {
         lat: item.table.latitude ?? fallback.lat,
         lng: item.table.longitude ?? fallback.lng,
         href: `/mesas/${item.table.id}`,
-        badgeText: `Mesa • ${TABLE_STATUS_LABELS[item.table.status]}`,
+        badgeText: `Mesa${item.table.category === "rpg" ? " RPG" : item.table.category === "both" ? " BG & RPG" : ""} • ${TABLE_STATUS_LABELS[item.table.status]}`,
       };
     }),
     ...upcomingEvents.map((ev): ManausMapMarker => {
@@ -508,17 +534,16 @@ export default async function DashboardHomePage() {
           <div className="max-w-2xl space-y-2.5">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300">
               <Sparkles className="size-3.5" />
-              Portal BG Manaus × LABG • Amazonas
+              Mesa Aberta Manaus • Board Games & RPG • Manaus/AM
             </div>
 
             <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-              Jogos de tabuleiro presenciais em Manaus, do bairro ao campeonato.
+              Mesas presenciais de Board Games & RPG em Manaus.
             </h1>
 
             <p className="text-sm leading-relaxed text-emerald-100/85">
-              Encontre mesas abertas com vagas por bairro, acompanhe o circuito
-              oficial da Liga Amazonense de Board Game (LABG), negocie no Bazar
-              Manauara e descubra luderias e lojas na cidade.
+              Encontre mesas abertas por bairro, acompanhe o ranking LABG,
+              negocie no Bazar e descubra luderias na cidade.
             </p>
           </div>
 
@@ -572,10 +597,10 @@ export default async function DashboardHomePage() {
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="text-xl font-bold tracking-tight text-foreground">
-              Próximos Eventos Presenciais
+              Próximos Eventos
             </h2>
             <p className="text-sm text-muted-foreground">
-              Encontrões, etapas do circuito LABG e jogatinas abertas em Manaus.
+              Encontrões, sessões de RPG e etapas LABG em Manaus.
             </p>
           </div>
           <Link
@@ -701,8 +726,8 @@ export default async function DashboardHomePage() {
                 Nenhum evento futuro cadastrado no momento
               </p>
               <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                Confira o mural completo ou divulgue um encontrão, torneio ou
-                noite de jogos em Manaus.
+                Confira o mural ou divulgue encontrões de Board Games & RPG em
+                Manaus.
               </p>
               <Link
                 href="/eventos"
@@ -731,10 +756,10 @@ export default async function DashboardHomePage() {
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
                 <h2 className="text-xl font-bold tracking-tight text-foreground">
-                  Últimos Itens do Bazar Manauara
+                  Bazar Manauara
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Classificados locais de venda e troca sem frete caro.
+                  Compra e troca local de Board Games & RPG sem frete.
                 </p>
               </div>
               <Link
@@ -827,8 +852,8 @@ export default async function DashboardHomePage() {
                     Nenhum anúncio ativo no Bazar no momento
                   </p>
                   <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                    Tem algum board game parado na estante? Anuncie para venda
-                    ou troca direta em Manaus.
+                    Tem board game ou livro de RPG parado na estante? Anuncie
+                    para venda ou troca em Manaus.
                   </p>
                   <Link
                     href="/bazar"
@@ -850,11 +875,10 @@ export default async function DashboardHomePage() {
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
                 <h2 className="text-xl font-bold tracking-tight text-foreground">
-                  Lugares para Jogar, Comprar e Alugar em Manaus
+                  Lugares & Luderias
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Luderias, lojas parceiras e espaços da cidade aprovados pela
-                  comunidade.
+                  Lojas, aluguel e espaços para Board Games & RPG em Manaus.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -924,8 +948,8 @@ export default async function DashboardHomePage() {
                             <div className="flex flex-wrap gap-1.5">
                               {venue.services.map((service) => {
                                 const config =
-                                  VENUE_BADGE_CONFIG[
-                                    service as keyof typeof VENUE_BADGE_CONFIG
+                                  VENUE_SERVICE_BADGES[
+                                    service as keyof typeof VENUE_SERVICE_BADGES
                                   ];
                                 return (
                                   <Badge
@@ -937,7 +961,7 @@ export default async function DashboardHomePage() {
                                         "border-border bg-muted text-foreground"
                                     )}
                                   >
-                                    {config?.label ?? service}
+                                    {config?.shortLabel ?? service}
                                   </Badge>
                                 );
                               })}
@@ -966,8 +990,8 @@ export default async function DashboardHomePage() {
                     Guia de Lugares e Luderias em Manaus
                   </p>
                   <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                    Conhece alguma loja que vende, aluga ou oferece mesas para
-                    jogar em Manaus? Sugira um espaço para a comunidade!
+                    Conhece loja, luderia ou espaço de RPG em Manaus? Sugira
+                    para a comunidade.
                   </p>
                   <Link
                     href="/lugares"
@@ -1002,7 +1026,7 @@ export default async function DashboardHomePage() {
                   Atalhos da Comunidade
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Participe ativamente da cena board game de Manaus.
+                  Board Games & RPG presencial em Manaus.
                 </p>
               </div>
 

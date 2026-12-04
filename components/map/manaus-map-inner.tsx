@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
-import { MapPin } from "lucide-react";
+import { ExternalLink, Globe, MapPin } from "lucide-react";
 import { MANAUS_CENTER_COORDS } from "@/lib/constants/manaus";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +44,7 @@ const KIND_STYLE: Record<
   venue: {
     color: "#38bdf8",
     border: "#bae6fd",
-    label: "Lugares / Lojas",
+    label: "Lugares",
   },
 };
 
@@ -57,6 +57,9 @@ function escapeHtml(text: string): string {
     .replace(/'/g, "&#39;");
 }
 
+const OSM_EMBED_URL =
+  "https://www.openstreetmap.org/export/embed.html?bbox=-60.115%2C-3.168%2C-59.915%2C-2.995&layer=mapnik";
+
 export default function ManausMapInner({
   markers,
   heightClassName = "h-[380px]",
@@ -66,6 +69,9 @@ export default function ManausMapInner({
   const mapInstanceRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
 
+  const [mapMode, setMapMode] = useState<"interactive" | "iframe">(
+    "interactive"
+  );
   const [activeKinds, setActiveKinds] = useState<MapMarkerKind[]>([
     "table",
     "event",
@@ -89,36 +95,54 @@ export default function ManausMapInner({
   }
 
   useEffect(() => {
-    if (!mapContainerRef.current || mapInstanceRef.current) return;
+    if (mapMode !== "interactive") return;
+    const container = mapContainerRef.current;
+    if (!container) return;
 
-    const map = L.map(mapContainerRef.current, {
-      center: [MANAUS_CENTER_COORDS.lat, MANAUS_CENTER_COORDS.lng],
-      zoom: 12,
-      scrollWheelZoom: false,
-    });
+    if (!mapInstanceRef.current) {
+      const map = L.map(container, {
+        center: [MANAUS_CENTER_COORDS.lat, MANAUS_CENTER_COORDS.lng],
+        zoom: 12,
+        scrollWheelZoom: false,
+      });
 
-    L.tileLayer(
-      "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-      {
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CARTO',
-        subdomains: "abcd",
-        maxZoom: 19,
-      }
-    ).addTo(map);
+      L.tileLayer(
+        "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+        {
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CARTO',
+          subdomains: "abcd",
+          maxZoom: 19,
+        }
+      ).addTo(map);
 
-    const group = L.layerGroup().addTo(map);
-    mapInstanceRef.current = map;
-    layerGroupRef.current = group;
+      const group = L.layerGroup().addTo(map);
+      mapInstanceRef.current = map;
+      layerGroupRef.current = group;
 
-    return () => {
-      map.remove();
-      mapInstanceRef.current = null;
-      layerGroupRef.current = null;
-    };
-  }, []);
+      const resizeTimer = setTimeout(() => {
+        map.invalidateSize();
+      }, 150);
+
+      const observer = new ResizeObserver(() => {
+        map.invalidateSize();
+      });
+      observer.observe(container);
+
+      return () => {
+        clearTimeout(resizeTimer);
+        observer.disconnect();
+        map.remove();
+        mapInstanceRef.current = null;
+        layerGroupRef.current = null;
+      };
+    }
+
+    return undefined;
+  }, [mapMode]);
 
   useEffect(() => {
+    if (mapMode !== "interactive") return;
     const map = mapInstanceRef.current;
     const group = layerGroupRef.current;
     if (!map || !group) return;
@@ -127,12 +151,11 @@ export default function ManausMapInner({
 
     if (filteredMarkers.length === 0) {
       map.setView([MANAUS_CENTER_COORDS.lat, MANAUS_CENTER_COORDS.lng], 12);
+      map.invalidateSize();
       return;
     }
 
-    // Deslocamento determinístico mínimo para marcadores no mesmo bairro não ficarem sobrepostos
     const coordCount = new Map<string, number>();
-
     const bounds: L.LatLngExpression[] = [];
 
     for (const marker of filteredMarkers) {
@@ -166,7 +189,7 @@ export default function ManausMapInner({
 
       const addressHtml = marker.addressLabel
         ? `<p style="margin:4px 0 0;font-size:11px;color:#e6efeb;">📍 ${escapeHtml(marker.addressLabel)}</p>`
-        : `<p style="margin:4px 0 0;font-size:11px;color:#9cb2a8;">📍 Bairro: ${escapeHtml(marker.neighborhood)}</p>`;
+        : `<p style="margin:4px 0 0;font-size:11px;color:#9cb2a8;">📍 ${escapeHtml(marker.neighborhood)}</p>`;
 
       const popupHtml = `
         <div style="min-width:200px;max-width:260px;font-family:inherit;">
@@ -189,18 +212,23 @@ export default function ManausMapInner({
     } else if (bounds.length > 1) {
       map.fitBounds(L.latLngBounds(bounds), { padding: [36, 36], maxZoom: 14 });
     }
-  }, [filteredMarkers]);
+    map.invalidateSize();
+  }, [filteredMarkers, mapMode]);
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
-      {showFilterBar && availableKinds.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-2 text-xs">
-          <div className="flex items-center gap-1.5 font-medium text-muted-foreground">
-            <MapPin className="size-3.5 text-primary" />
-            <span>Mapa Comunitário de Manaus ({filteredMarkers.length} pontos)</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {availableKinds.map((kind) => {
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-2 text-xs">
+        <div className="flex items-center gap-2">
+          <MapPin className="size-3.5 text-primary" />
+          <span className="font-medium text-foreground">
+            Mapa de Manaus ({filteredMarkers.length} pontos)
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {showFilterBar &&
+            mapMode === "interactive" &&
+            availableKinds.map((kind) => {
               const info = KIND_STYLE[kind];
               const active = activeKinds.includes(kind);
               return (
@@ -226,11 +254,61 @@ export default function ManausMapInner({
                 </button>
               );
             })}
+
+          <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-background/70 p-0.5">
+            <button
+              type="button"
+              onClick={() => setMapMode("interactive")}
+              className={cn(
+                "rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
+                mapMode === "interactive"
+                  ? "bg-primary/20 text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Pinos
+            </button>
+            <button
+              type="button"
+              onClick={() => setMapMode("iframe")}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
+                mapMode === "iframe"
+                  ? "bg-amber-500/20 text-amber-300"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Globe className="size-3" />
+              Mapa Iframe
+            </button>
           </div>
         </div>
-      )}
+      </div>
 
-      <div ref={mapContainerRef} className={cn("w-full", heightClassName)} />
+      {mapMode === "interactive" ? (
+        <div
+          ref={mapContainerRef}
+          className={cn("w-full min-h-[320px]", heightClassName)}
+        />
+      ) : (
+        <div className="relative">
+          <iframe
+            title="Mapa de Manaus - OpenStreetMap"
+            src={OSM_EMBED_URL}
+            className={cn("w-full border-0 min-h-[320px]", heightClassName)}
+            loading="lazy"
+          />
+          <a
+            href="https://www.openstreetmap.org/#map=12/-3.1019/-60.0250"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-lg border border-border bg-card/95 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-md hover:text-primary"
+          >
+            Abrir mapa completo
+            <ExternalLink className="size-3" />
+          </a>
+        </div>
+      )}
     </div>
   );
 }

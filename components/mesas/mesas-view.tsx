@@ -13,6 +13,8 @@ import {
   Map as MapIcon,
   MapPin,
   Plus,
+  Sparkles,
+  Swords,
   Users,
 } from "lucide-react";
 import {
@@ -25,6 +27,7 @@ import type {
   Game,
   GameTableSafe,
   Profile,
+  TableCategory,
   TableDifficulty,
   TableStatus,
 } from "@/types/database";
@@ -68,6 +71,12 @@ interface MesasViewProps {
   tables: EnrichedMesaTable[];
 }
 
+const CATEGORY_SHORT_LABELS: Record<TableCategory, string> = {
+  boardgame: "Board Game",
+  rpg: "RPG de Mesa",
+  both: "BG & RPG",
+};
+
 function formatTableDate(isoDate: string): string {
   return new Intl.DateTimeFormat("pt-BR", {
     weekday: "short",
@@ -103,6 +112,18 @@ function getDifficultyBadgeClass(difficulty: TableDifficulty): string {
   }
 }
 
+function getCategoryBadgeClass(category: TableCategory): string {
+  switch (category) {
+    case "rpg":
+      return "border-purple-500/40 bg-purple-500/15 text-purple-300";
+    case "both":
+      return "border-amber-500/40 bg-amber-500/15 text-amber-200";
+    case "boardgame":
+    default:
+      return "border-emerald-500/35 bg-emerald-500/10 text-emerald-300";
+  }
+}
+
 function getInitials(name?: string | null, username?: string | null): string {
   const source = name || username || "BG";
   return source
@@ -122,7 +143,10 @@ export function MesasView({ tables }: MesasViewProps) {
       const fallback = getNeighborhoodCoords(table.neighborhood);
       const lat = table.latitude ?? fallback.lat;
       const lng = table.longitude ?? fallback.lng;
-      const firstGame = games[0]?.title;
+      const category: TableCategory = table.category ?? "boardgame";
+      const firstGame =
+        games[0]?.title ??
+        (games.length === 0 ? "Jogo a decidir na hora" : undefined);
       const freeSeats = Math.max(0, table.max_players - occupiedSeats);
 
       const addressLabel =
@@ -152,7 +176,7 @@ export function MesasView({ tables }: MesasViewProps) {
         lat,
         lng,
         href: `/mesas/${table.id}`,
-        badgeText: `${TABLE_STATUS_LABELS[table.status]} • ${DIFFICULTY_LABELS[table.difficulty]}`,
+        badgeText: `${TABLE_STATUS_LABELS[table.status]} • ${CATEGORY_SHORT_LABELS[category]} • ${DIFFICULTY_LABELS[table.difficulty]}`,
       };
     });
   }, [tables]);
@@ -163,10 +187,10 @@ export function MesasView({ tables }: MesasViewProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/70 px-4 py-2.5">
         <p className="text-xs font-medium text-muted-foreground sm:text-sm">
           {tables.length === 0
-            ? "Nenhuma mesa encontrada para os filtros atuais"
+            ? "Nenhuma mesa nos filtros atuais"
             : tables.length === 1
-              ? "1 mesa encontrada em Manaus"
-              : `${tables.length} mesas encontradas em Manaus`}
+              ? "1 mesa encontrada"
+              : `${tables.length} mesas encontradas`}
         </p>
 
         <div
@@ -184,7 +208,7 @@ export function MesasView({ tables }: MesasViewProps) {
             className="gap-1.5"
           >
             <LayoutGrid className="size-3.5" />
-            Grade de Mesas
+            Grade
           </Button>
           <Button
             type="button"
@@ -201,42 +225,41 @@ export function MesasView({ tables }: MesasViewProps) {
         </div>
       </div>
 
-      {tables.length === 0 ? (
+      {viewMode === "map" ? (
+        <div className="space-y-2">
+          <ManausMap markers={mapMarkers} heightClassName="h-[460px]" />
+          <p className="text-xs text-muted-foreground">
+            {tables.length === 0
+              ? "Nenhuma mesa nos filtros atuais. Explore o mapa ou crie uma nova mesa."
+              : "Endereços privados aparecem aproximados pelo bairro. Clique no pino para ver detalhes."}
+          </p>
+        </div>
+      ) : tables.length === 0 ? (
         <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-            <div className="flex size-12 items-center justify-center rounded-full bg-primary/15 text-primary">
-              <Dice5 className="size-6" />
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+            <div className="flex size-11 items-center justify-center rounded-full bg-primary/15 text-primary">
+              <Dice5 className="size-5" />
             </div>
             <div className="space-y-1">
               <h2 className="text-base font-semibold text-foreground">
                 Nenhuma mesa encontrada
               </h2>
-              <p className="max-w-md text-sm text-muted-foreground">
-                Não encontramos mesas com os filtros atuais. Tente limpar os
-                filtros ou crie uma nova mesa agora mesmo!
+              <p className="max-w-sm text-sm text-muted-foreground">
+                Ajuste os filtros ou crie uma nova mesa agora.
               </p>
             </div>
             <Link
               href="/mesas/nova"
               className={buttonVariants({
                 size: "sm",
-                className: "mt-2 gap-1.5",
+                className: "mt-1 gap-1.5",
               })}
             >
               <Plus className="size-4" />
-              Criar primeira mesa
+              Criar mesa
             </Link>
           </CardContent>
         </Card>
-      ) : viewMode === "map" ? (
-        <div className="space-y-2">
-          <ManausMap markers={mapMarkers} heightClassName="h-[460px]" />
-          <p className="text-xs text-muted-foreground">
-            Para proteger os anfitriões, mesas com endereço privado são
-            posicionadas de forma aproximada no bairro em Manaus. Clique em um
-            marcador para ver detalhes e solicitar vaga.
-          </p>
-        </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {tables.map(
@@ -258,6 +281,7 @@ export function MesasView({ tables }: MesasViewProps) {
               const hostDisplayName =
                 host?.full_name || host?.username || "Anfitrião";
               const primaryGame = games[0];
+              const category: TableCategory = table.category ?? "boardgame";
 
               return (
                 <Card
@@ -265,13 +289,27 @@ export function MesasView({ tables }: MesasViewProps) {
                   className="flex flex-col justify-between transition-shadow hover:border-primary/40 hover:shadow-md"
                 >
                   <div>
-                    <CardHeader className="gap-2.5">
+                    <CardHeader className="gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge
                           variant="outline"
                           className={getStatusBadgeClass(table.status)}
                         >
                           {TABLE_STATUS_LABELS[table.status]}
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "gap-1",
+                            getCategoryBadgeClass(category)
+                          )}
+                        >
+                          {category === "rpg" ? (
+                            <Swords className="size-3" />
+                          ) : (
+                            <Dice5 className="size-3" />
+                          )}
+                          {CATEGORY_SHORT_LABELS[category]}
                         </Badge>
                         <Badge
                           variant="outline"
@@ -290,8 +328,7 @@ export function MesasView({ tables }: MesasViewProps) {
                       </CardTitle>
                     </CardHeader>
 
-                    <CardContent className="space-y-4">
-                      {/* Desenho compacto da mesa e assentos */}
+                    <CardContent className="space-y-3.5">
                       <TableSeatingDiagram
                         compact
                         maxPlayers={table.max_players}
@@ -301,48 +338,51 @@ export function MesasView({ tables }: MesasViewProps) {
                         approvedCount={approvedCount}
                         pendingCount={pendingCount}
                         gameCoverUrl={primaryGame?.cover_url}
-                        gameTitle={primaryGame?.title}
+                        gameTitle={primaryGame?.title ?? "A decidir na hora"}
                       />
 
-                      {/* Jogos vinculados */}
-                      {games.length > 0 && (
-                        <div className="space-y-1.5">
-                          <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                            Jogos previstos
-                          </p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {visibleGames.map((game) => (
-                              <div
-                                key={game.id}
-                                className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border bg-muted/40 py-0.5 pr-2 pl-1"
-                              >
-                                <div className="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded bg-card">
-                                  {game.cover_url ? (
-                                    // eslint-disable-next-line @next/next/no-img-element
-                                    <img
-                                      src={game.cover_url}
-                                      alt={game.title}
-                                      className="size-full object-cover"
-                                    />
-                                  ) : (
-                                    <Dice5 className="size-3 text-muted-foreground" />
-                                  )}
-                                </div>
-                                <span className="max-w-36 truncate text-xs font-medium text-foreground">
-                                  {game.title}
-                                </span>
+                      {games.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {visibleGames.map((game) => (
+                            <div
+                              key={game.id}
+                              className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border bg-muted/40 py-0.5 pr-2 pl-1"
+                            >
+                              <div className="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded bg-card">
+                                {game.cover_url ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={game.cover_url}
+                                    alt={game.title}
+                                    className="size-full object-cover"
+                                  />
+                                ) : (
+                                  <Dice5 className="size-3 text-muted-foreground" />
+                                )}
                               </div>
-                            ))}
-                            {extraGamesCount > 0 && (
-                              <Badge variant="secondary" className="text-[11px]">
-                                +{extraGamesCount}
-                              </Badge>
-                            )}
-                          </div>
+                              <span className="max-w-36 truncate text-xs font-medium text-foreground">
+                                {game.title}
+                              </span>
+                            </div>
+                          ))}
+                          {extraGamesCount > 0 && (
+                            <Badge variant="secondary" className="text-[11px]">
+                              +{extraGamesCount}
+                            </Badge>
+                          )}
+                        </div>
+                      ) : (
+                        <div>
+                          <Badge
+                            variant="outline"
+                            className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-200"
+                          >
+                            <Sparkles className="size-3 text-amber-400" />
+                            Jogo a decidir na hora
+                          </Badge>
                         </div>
                       )}
 
-                      {/* Metadados: Bairro, Endereço/Privacidade, Data, Duração */}
                       <div className="space-y-1.5 text-sm text-muted-foreground">
                         <div className="flex items-center gap-2">
                           <MapPin className="size-4 shrink-0 text-primary" />
@@ -363,12 +403,12 @@ export function MesasView({ tables }: MesasViewProps) {
                         ) : table.address_visibility === "neighborhood_only" ? (
                           <div className="flex items-center gap-2 text-xs text-muted-foreground">
                             <EyeOff className="size-3.5 shrink-0 text-amber-400/90" />
-                            <span>Apenas bairro (privado)</span>
+                            <span>Apenas bairro</span>
                           </div>
                         ) : (
                           <div className="flex items-center gap-2 text-xs text-muted-foreground">
                             <Lock className="size-3.5 shrink-0 text-amber-400/90" />
-                            <span>Visível após aprovação</span>
+                            <span>Endereço após aprovação</span>
                           </div>
                         )}
 
@@ -379,17 +419,13 @@ export function MesasView({ tables }: MesasViewProps) {
                           </span>
                         </div>
                         {table.estimated_duration_minutes && (
-                          <div className="flex items-center gap-2">
-                            <Clock className="size-4 shrink-0 text-muted-foreground" />
-                            <span>
-                              Duração est.: {table.estimated_duration_minutes}{" "}
-                              min
-                            </span>
+                          <div className="flex items-center gap-2 text-xs">
+                            <Clock className="size-3.5 shrink-0 text-muted-foreground" />
+                            <span>{table.estimated_duration_minutes} min</span>
                           </div>
                         )}
                       </div>
 
-                      {/* Vagas */}
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-xs">
                           <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
@@ -399,8 +435,8 @@ export function MesasView({ tables }: MesasViewProps) {
                           <span className="text-muted-foreground">
                             {Math.max(0, table.max_players - occupiedSeats)}{" "}
                             {table.max_players - occupiedSeats === 1
-                              ? "vaga livre"
-                              : "vagas livres"}
+                              ? "vaga"
+                              : "vagas"}
                           </span>
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">

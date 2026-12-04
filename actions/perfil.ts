@@ -12,7 +12,17 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult, Game, Profile, UserGame } from "@/types/database";
 
+const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,24}$/;
+
 const updateProfileSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .regex(
+      USERNAME_REGEX,
+      "O apelido deve ter de 3 a 24 caracteres (apenas letras, números e _)."
+    )
+    .optional(),
   full_name: z
     .string()
     .trim()
@@ -39,7 +49,7 @@ const updateProfileSchema = z.object({
     .trim()
     .max(
       1500,
-      "A história com os board games deve ter no máximo 1500 caracteres."
+      "A história com os jogos deve ter no máximo 1500 caracteres."
     )
     .nullable()
     .optional(),
@@ -127,7 +137,22 @@ export interface UserGameActionPayload extends UserGame {
   game: Game | null;
 }
 
+function isMissingColumnError(
+  error: { code?: string | null; message?: string | null } | null
+): boolean {
+  if (!error) return false;
+  const code = (error.code ?? "").toUpperCase();
+  const message = (error.message ?? "").toLowerCase();
+  return (
+    code === "42703" ||
+    code === "PGRST204" ||
+    message.includes("schema cache") ||
+    (message.includes("column") && message.includes("does not exist"))
+  );
+}
+
 export async function updateProfileAction(input: {
+  username?: string;
   full_name: string;
   neighborhood: string;
   bio?: string | null;
@@ -164,6 +189,32 @@ export async function updateProfileAction(input: {
     };
   }
 
+  const cleanUsername = parsed.data.username
+    ? parsed.data.username.trim().toLowerCase()
+    : undefined;
+
+  if (cleanUsername) {
+    const { data: existingUsername } = await supabase
+      .from("profiles")
+      .select("id")
+      .ilike("username", cleanUsername)
+      .neq("id", user.id)
+      .maybeSingle();
+
+    if (existingUsername) {
+      return {
+        success: false,
+        error: "Este apelido (@username) já está em uso. Escolha outro.",
+      };
+    }
+  }
+
+  const { data: previousProfile } = await supabase
+    .from("profiles")
+    .select("username")
+    .eq("id", user.id)
+    .maybeSingle();
+
   const cleanFullName = parsed.data.full_name.trim() || null;
   const cleanNeighborhood = normalizeNeighborhood(parsed.data.neighborhood);
   const cleanBio = parsed.data.bio?.trim() || null;
@@ -181,27 +232,51 @@ export async function updateProfileAction(input: {
       ? parsed.data.avatar_preset.trim()
       : null;
 
-  const { data, error } = await supabase
+  const basePayload = {
+    ...(cleanUsername ? { username: cleanUsername } : {}),
+    full_name: cleanFullName,
+    neighborhood: cleanNeighborhood,
+    bio: cleanBio,
+    favorite_mechanics: parsed.data.favorite_mechanics,
+    favorite_styles: parsed.data.favorite_styles,
+    avatar_url: cleanAvatar,
+  };
+
+  const fullPayload = {
+    ...basePayload,
+    boardgame_story: cleanStory,
+    hobby_time: cleanHobbyTime,
+    availability_days: parsed.data.availability_days ?? [],
+    availability_periods: parsed.data.availability_periods ?? [],
+    availability_notes: cleanAvailabilityNotes,
+    avatar_preset: cleanAvatarPreset,
+  };
+
+  let { data, error } = await supabase
     .from("profiles")
-    .update({
-      full_name: cleanFullName,
-      neighborhood: cleanNeighborhood,
-      bio: cleanBio,
-      boardgame_story: cleanStory,
-      hobby_time: cleanHobbyTime,
-      favorite_mechanics: parsed.data.favorite_mechanics,
-      favorite_styles: parsed.data.favorite_styles,
-      availability_days: parsed.data.availability_days ?? [],
-      availability_periods: parsed.data.availability_periods ?? [],
-      availability_notes: cleanAvailabilityNotes,
-      avatar_url: cleanAvatar,
-      avatar_preset: cleanAvatarPreset,
-    })
+    .update(fullPayload)
     .eq("id", user.id)
     .select("*")
     .single();
 
+  if (error && isMissingColumnError(error)) {
+    const fallbackRes = await supabase
+      .from("profiles")
+      .update(basePayload)
+      .eq("id", user.id)
+      .select("*")
+      .single();
+    data = fallbackRes.data;
+    error = fallbackRes.error;
+  }
+
   if (error || !data) {
+    if (error?.code === "23505") {
+      return {
+        success: false,
+        error: "Este apelido (@username) já está em uso. Escolha outro.",
+      };
+    }
     return {
       success: false,
       error:
@@ -224,9 +299,12 @@ export async function updateProfileAction(input: {
   }
 
   revalidatePath("/meu-perfil");
+  if (previousProfile?.username && previousProfile.username !== data.username) {
+    revalidatePath(`/perfil/${previousProfile.username}`);
+  }
   revalidatePath(`/perfil/${data.username}`);
   revalidatePath("/mesas/nova");
-  revalidatePath("/");
+  revalidatePath("/", "layout");
 
   return { success: true, data };
 }

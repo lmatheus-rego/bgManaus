@@ -265,7 +265,7 @@ export function CreateListingDialog({
       toast.success(
         isEditing
           ? `Anúncio de "${selectedGame.title}" atualizado!`
-          : `"${selectedGame.title}" publicado no Bazar de Manaus!`
+          : `"${selectedGame.title}" publicado no Bazar!`
       );
       onOpenChange(false);
       onSuccess?.();
@@ -284,7 +284,7 @@ export function CreateListingDialog({
           <DialogDescription>
             {isEditing
               ? "Atualize o valor, estado de conservação, descrição ou fotos do seu exemplar."
-              : "Disponibilize seu jogo usado para venda ou troca com outros jogadores de Manaus."}
+              : "Anuncie seu Board Game ou RPG usado para venda ou troca em Manaus."}
           </DialogDescription>
         </DialogHeader>
 

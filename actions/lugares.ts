@@ -15,7 +15,7 @@ import type {
   VenueStatus,
 } from "@/types/database";
 
-const VENUE_SERVICE_VALUES = ["venda", "aluguel", "jogatina"] as const;
+const VENUE_SERVICE_VALUES = ["venda", "aluguel", "jogatina", "rpg"] as const;
 
 function normalizeOptionalInstagram(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -228,7 +228,8 @@ async function requireAdmin() {
   if (profile.role !== "admin") {
     return {
       ok: false as const,
-      error: "Acesso restrito exclusivamente a administradores do BG Manaus.",
+      error:
+        "Acesso restrito exclusivamente a administradores do Mesa Aberta Manaus.",
     };
   }
 

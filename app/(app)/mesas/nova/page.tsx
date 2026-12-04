@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -9,6 +10,11 @@ import { CreateTableForm } from "@/components/mesas/create-table-form";
 import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Nova Mesa — Mesa Aberta Manaus",
+  description: "Crie uma mesa presencial de Board Game ou RPG em Manaus.",
+};
 
 export default async function NovaMesaPage() {
   const { user, profile } = await getCurrentUserAndProfile();
@@ -22,7 +28,7 @@ export default async function NovaMesaPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <Link
           href="/mesas"
           className={buttonVariants({
@@ -32,14 +38,13 @@ export default async function NovaMesaPage() {
           })}
         >
           <ArrowLeft className="size-4" />
-          Voltar para Mesas
+          Mesas
         </Link>
         <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          Criar Nova Mesa Presencial
+          Nova Mesa
         </h1>
         <p className="text-sm text-muted-foreground">
-          Convide outros jogadores de Manaus para uma partida. Você controla
-          quem participa e escolhe o nível de privacidade do local.
+          Monte sua mesa de Board Game ou RPG em Manaus.
         </p>
       </div>
 

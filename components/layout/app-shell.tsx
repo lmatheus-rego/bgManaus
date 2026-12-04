@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarDays,
-  Dice5,
   Home,
   LogOut,
   MapPin,
@@ -19,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { signOutAction } from "@/actions/auth";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { PlayerAvatar } from "@/components/layout/player-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -66,10 +66,10 @@ export function AppShell({
   const isStaff =
     profile?.role === "admin" || profile?.role === "organizer";
 
-  const displayName =
-    profile?.full_name ||
+  // Painel superior direito exibe apenas o apelido + avatar
+  const nickname =
     profile?.username ||
-    (fallbackEmail ? fallbackEmail.split("@")[0] : "Jogador(a)");
+    (fallbackEmail ? fallbackEmail.split("@")[0] : "jogador");
 
   function isActivePath(href: string) {
     if (href === "/") return pathname === "/";
@@ -94,28 +94,12 @@ export function AppShell({
     <div className="flex min-h-screen flex-col bg-background">
       {/* Header estilo Portal (Ludopedia + Identidade Amazônica) */}
       <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur-md">
-        {/* Faixa 1: Marca, Busca Global e Painel do Jogador */}
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2.5 text-foreground transition-opacity hover:opacity-90"
+            className="shrink-0 transition-opacity hover:opacity-90"
           >
-            <div className="flex size-10 items-center justify-center rounded-xl border border-amber-500/40 bg-gradient-to-br from-emerald-600 to-emerald-900 text-amber-300 shadow-sm">
-              <Dice5 className="size-5" />
-            </div>
-            <div className="flex flex-col leading-tight">
-              <div className="flex items-center gap-1.5">
-                <span className="text-base font-extrabold tracking-tight text-foreground">
-                  BG Manaus
-                </span>
-                <span className="hidden rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-amber-300 uppercase sm:inline-block">
-                  LABG
-                </span>
-              </div>
-              <span className="text-[11px] font-medium text-muted-foreground">
-                Portal Board Game • AM
-              </span>
-            </div>
+            <BrandLogo size="md" />
           </Link>
 
           {/* Busca Global (Desktop/Tablet) */}
@@ -129,7 +113,7 @@ export function AppShell({
                 type="text"
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
-                placeholder="Buscar jogo nas mesas ou bazar..."
+                placeholder="Buscar board game ou RPG..."
                 className="h-8 border-0 bg-transparent pl-8 text-sm shadow-none focus-visible:ring-0"
               />
             </div>
@@ -161,7 +145,7 @@ export function AppShell({
             </div>
           </form>
 
-          {/* Painel do Jogador Logado / Botões de Acesso */}
+          {/* Painel do Jogador Logado: apenas avatar + apelido */}
           <div className="flex items-center gap-2">
             {isAuthenticated ? (
               <>
@@ -197,35 +181,25 @@ export function AppShell({
                     render={
                       <Button
                         variant="ghost"
-                        className="h-10 gap-2.5 rounded-full border border-border/80 bg-background/60 pl-1.5 pr-3 hover:bg-muted"
+                        className="h-9 gap-2 rounded-full border border-border/80 bg-background/60 pl-1.5 pr-3 hover:bg-muted"
                       />
                     }
                   >
                     <PlayerAvatar
-                      name={displayName}
+                      name={nickname}
                       avatarUrl={profile?.avatar_url}
                       avatarPreset={profile?.avatar_preset}
                       size="sm"
                     />
-                    <div className="hidden flex-col items-start text-left leading-tight sm:flex">
-                      <span className="max-w-32 truncate text-xs font-semibold text-foreground">
-                        {displayName}
-                      </span>
-                      <span className="max-w-32 truncate text-[10px] text-muted-foreground">
-                        @{profile?.username ?? "jogador"} •{" "}
-                        {profile?.neighborhood ?? "Manaus"}
-                      </span>
-                    </div>
+                    <span className="max-w-28 truncate text-xs font-semibold text-foreground sm:text-sm">
+                      {nickname}
+                    </span>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-60">
+                  <DropdownMenuContent align="end" className="w-56">
                     <DropdownMenuGroup>
                       <DropdownMenuLabel className="flex flex-col gap-0.5">
                         <span className="truncate text-sm font-semibold text-foreground">
-                          {displayName}
-                        </span>
-                        <span className="truncate text-xs font-normal text-muted-foreground">
-                          @{profile?.username ?? "jogador"} •{" "}
-                          {profile?.neighborhood ?? "Manaus"}
+                          @{nickname}
                         </span>
                       </DropdownMenuLabel>
                     </DropdownMenuGroup>
@@ -358,12 +332,10 @@ export function AppShell({
               )}
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1 text-amber-300/90">
-                <MapPin className="size-3.5" />
-                Manaus / AM
-              </span>
-            </div>
+            <span className="inline-flex items-center gap-1 text-xs text-amber-300/90">
+              <MapPin className="size-3.5" />
+              Manaus / AM
+            </span>
           </nav>
         </div>
       </header>
@@ -379,12 +351,10 @@ export function AppShell({
       <footer className="hidden border-t border-border bg-card/70 py-5 text-xs text-muted-foreground md:block">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <p>
-            BG Manaus — Portal da Comunidade de Board Games de Manaus/AM •
-            Parceria LABG (Liga Amazonense de Board Game).
+            Mesa Aberta Manaus — Board Games &amp; RPG em Manaus/AM • Parceria
+            LABG (Liga Amazonense de Board Game).
           </p>
-          <p>
-            Mesas presenciais • Bazar Manauara • Ranking LABG • Luderias & Lojas
-          </p>
+          <p>Mesas presenciais • Bazar • Ranking LABG • Luderias</p>
         </div>
       </footer>
 

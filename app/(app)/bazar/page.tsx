@@ -6,9 +6,9 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Bazar de Usados | BG Manaus",
+  title: "Bazar de Board Games & RPG",
   description:
-    "Compre, venda ou troque jogos de tabuleiro usados com outros jogadores de Manaus/AM.",
+    "Compre, venda ou troque Board Games e RPGs usados com jogadores de Manaus/AM.",
 };
 
 export default async function BazarPage() {

@@ -3,10 +3,10 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { Loader2, UserPlus } from "lucide-react";
+import { toast } from "sonner";
 import { signUpAction } from "@/actions/auth";
-import { MANAUS_NEIGHBORHOODS } from "@/lib/constants/manaus";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -21,18 +21,19 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { MANAUS_ZONES_AND_NEIGHBORHOODS } from "@/lib/constants/manaus";
 
 export default function CadastroPage() {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
-  const [neighborhood, setNeighborhood] = useState<string>(
-    MANAUS_NEIGHBORHOODS[0]
-  );
+  const [neighborhood, setNeighborhood] = useState<string>("Adrianópolis");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -59,23 +60,33 @@ export default function CadastroPage() {
         );
         router.push("/login");
       } else {
-        toast.success("Cadastro concluído! Bem-vindo(a) ao BG Manaus!");
+        toast.success("Cadastro concluído! Bem-vindo(a) ao Mesa Aberta Manaus!");
         window.location.assign("/");
       }
     });
   }
 
   return (
-    <Card className="border-border shadow-sm">
+    <Card className="border-border shadow-md">
       <CardHeader>
         <CardTitle className="text-xl">Criar conta em Manaus/AM</CardTitle>
         <CardDescription>
-          Preencha seus dados para encontrar mesas próximas ao seu bairro e
-          montar sua ludoteca.
+          Entre com Google ou crie sua conta para jogar board games e RPG na
+          cidade.
         </CardDescription>
       </CardHeader>
-      <form onSubmit={handleSubmit}>
-        <CardContent className="space-y-4">
+      <CardContent className="space-y-4">
+        <GoogleAuthButton mode="signup" disabled={isPending} />
+
+        <div className="relative flex items-center py-1">
+          <span className="flex-1 border-t border-border" />
+          <span className="px-3 text-xs text-muted-foreground">
+            ou cadastre com e-mail
+          </span>
+          <span className="flex-1 border-t border-border" />
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="fullName">Nome completo</Label>
             <Input
@@ -91,7 +102,7 @@ export default function CadastroPage() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="username">Nome de usuário</Label>
+              <Label htmlFor="username">Apelido (username)</Label>
               <Input
                 id="username"
                 type="text"
@@ -115,12 +126,21 @@ export default function CadastroPage() {
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Selecione o bairro" />
                 </SelectTrigger>
-                <SelectContent>
-                  {MANAUS_NEIGHBORHOODS.map((bairro) => (
-                    <SelectItem key={bairro} value={bairro}>
-                      {bairro}
-                    </SelectItem>
+                <SelectContent className="max-h-72">
+                  {MANAUS_ZONES_AND_NEIGHBORHOODS.map((group) => (
+                    <SelectGroup key={group.zone}>
+                      <SelectLabel>{group.zone}</SelectLabel>
+                      {group.neighborhoods.map((bairro) => (
+                        <SelectItem key={bairro} value={bairro}>
+                          {bairro}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   ))}
+                  <SelectGroup>
+                    <SelectLabel>Outros</SelectLabel>
+                    <SelectItem value="Outros">Outros</SelectItem>
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             </div>
@@ -154,8 +174,7 @@ export default function CadastroPage() {
               disabled={isPending}
             />
           </div>
-        </CardContent>
-        <CardFooter className="mt-4 flex flex-col gap-3">
+
           <Button type="submit" className="w-full" disabled={isPending}>
             {isPending ? (
               <Loader2 className="size-4 animate-spin" />
@@ -164,17 +183,19 @@ export default function CadastroPage() {
             )}
             Criar Minha Conta
           </Button>
-          <p className="text-center text-sm text-muted-foreground">
-            Já tem uma conta?{" "}
-            <Link
-              href="/login"
-              className="font-semibold text-primary hover:underline"
-            >
-              Entrar agora
-            </Link>
-          </p>
-        </CardFooter>
-      </form>
+        </form>
+      </CardContent>
+      <CardFooter className="justify-center border-t border-border/70 pt-4">
+        <p className="text-center text-sm text-muted-foreground">
+          Já tem uma conta?{" "}
+          <Link
+            href="/login"
+            className="font-semibold text-primary hover:underline"
+          >
+            Entrar agora
+          </Link>
+        </p>
+      </CardFooter>
     </Card>
   );
 }

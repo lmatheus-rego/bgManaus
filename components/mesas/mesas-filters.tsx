@@ -7,6 +7,8 @@ import {
   DIFFICULTY_LABELS,
   DIFFICULTY_OPTIONS,
   MANAUS_ZONES_AND_NEIGHBORHOODS,
+  TABLE_CATEGORY_LABELS,
+  TABLE_CATEGORY_OPTIONS,
 } from "@/lib/constants/manaus";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,7 @@ import {
 } from "@/components/ui/select";
 
 interface MesasFiltersProps {
+  initialCategory?: string;
   initialNeighborhood?: string;
   initialDifficulty?: string;
   initialQuery?: string;
@@ -29,6 +32,7 @@ interface MesasFiltersProps {
 }
 
 export function MesasFilters({
+  initialCategory = "all",
   initialNeighborhood = "all",
   initialDifficulty = "all",
   initialQuery = "",
@@ -40,6 +44,7 @@ export function MesasFilters({
   const [isPending, startTransition] = useTransition();
 
   const [query, setQuery] = useState(initialQuery);
+  const [category, setCategory] = useState(initialCategory || "all");
   const [neighborhood, setNeighborhood] = useState(
     initialNeighborhood || "all"
   );
@@ -47,6 +52,7 @@ export function MesasFilters({
   const [openOnly, setOpenOnly] = useState(initialOpenOnly);
 
   function pushParams(overrides: {
+    tipo?: string;
     bairro?: string;
     dificuldade?: string;
     jogo?: string;
@@ -54,11 +60,18 @@ export function MesasFilters({
   }) {
     const params = new URLSearchParams(searchParams.toString());
 
+    const nextCategory = overrides.tipo ?? category;
     const nextNeighborhood = overrides.bairro ?? neighborhood;
     const nextDifficulty = overrides.dificuldade ?? difficulty;
     const nextQuery = overrides.jogo !== undefined ? overrides.jogo : query;
     const nextOpenOnly =
       overrides.vagas !== undefined ? overrides.vagas : openOnly;
+
+    if (nextCategory && nextCategory !== "all") {
+      params.set("tipo", nextCategory);
+    } else {
+      params.delete("tipo");
+    }
 
     if (nextNeighborhood && nextNeighborhood !== "all") {
       params.set("bairro", nextNeighborhood);
@@ -97,6 +110,7 @@ export function MesasFilters({
 
   function handleClear() {
     setQuery("");
+    setCategory("all");
     setNeighborhood("all");
     setDifficulty("all");
     setOpenOnly(false);
@@ -106,14 +120,15 @@ export function MesasFilters({
   }
 
   const hasActiveFilters =
+    category !== "all" ||
     neighborhood !== "all" ||
     difficulty !== "all" ||
     query.trim().length > 0 ||
     openOnly;
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+    <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
+      <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center">
         <form
           onSubmit={handleSearchSubmit}
           className="flex flex-1 items-center gap-2"
@@ -124,7 +139,7 @@ export function MesasFilters({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar por jogo ou título da mesa..."
+              placeholder="Buscar jogo, RPG ou título..."
               className="pl-9"
               aria-label="Buscar por jogo ou título da mesa"
             />
@@ -134,7 +149,36 @@ export function MesasFilters({
           </Button>
         </form>
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:flex lg:items-center">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:items-center">
+          <Select
+            value={category}
+            onValueChange={(value) => {
+              if (!value) return;
+              setCategory(value);
+              pushParams({ tipo: value });
+            }}
+          >
+            <SelectTrigger className="w-full lg:w-40" aria-label="Filtrar por tipo">
+              <SelectValue>
+                {(val: string | null) => {
+                  if (!val || val === "all") return "Todos os tipos";
+                  if (val === "boardgame" || val === "rpg" || val === "both") {
+                    return TABLE_CATEGORY_LABELS[val];
+                  }
+                  return val;
+                }}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os tipos</SelectItem>
+              {TABLE_CATEGORY_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
           <Select
             value={neighborhood}
             onValueChange={(value) => {
@@ -143,7 +187,10 @@ export function MesasFilters({
               pushParams({ bairro: value });
             }}
           >
-            <SelectTrigger className="w-full lg:w-48" aria-label="Filtrar por bairro">
+            <SelectTrigger
+              className="w-full lg:w-44"
+              aria-label="Filtrar por bairro"
+            >
               <SelectValue>
                 {(val: string | null) =>
                   !val || val === "all" ? "Todos os bairros" : val
@@ -182,12 +229,12 @@ export function MesasFilters({
             }}
           >
             <SelectTrigger
-              className="w-full lg:w-44"
+              className="w-full lg:w-40"
               aria-label="Filtrar por dificuldade"
             >
               <SelectValue>
                 {(val: string | null) => {
-                  if (!val || val === "all") return "Todas dificuldades";
+                  if (!val || val === "all") return "Dificuldade";
                   if (val === "light" || val === "medium" || val === "heavy") {
                     return DIFFICULTY_LABELS[val];
                   }
@@ -226,8 +273,8 @@ export function MesasFilters({
       </div>
 
       {hasActiveFilters && (
-        <div className="mt-3 flex items-center justify-between border-t border-border/70 pt-2.5 text-xs text-muted-foreground">
-          <span>Filtros aplicados na listagem de mesas</span>
+        <div className="mt-2.5 flex items-center justify-between border-t border-border/70 pt-2 text-xs text-muted-foreground">
+          <span>Filtros ativos</span>
           <Button
             type="button"
             variant="ghost"
@@ -237,7 +284,7 @@ export function MesasFilters({
             className="gap-1 text-muted-foreground hover:text-foreground"
           >
             <X className="size-3.5" />
-            Limpar filtros
+            Limpar
           </Button>
         </div>
       )}

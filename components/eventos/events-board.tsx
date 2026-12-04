@@ -176,10 +176,10 @@ export function EventsBoard({
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Eventos em Manaus
+              Eventos de Board Games & RPG
             </h1>
             <p className="text-sm text-muted-foreground">
-              Encontrões, torneios, lançamentos e jogatinas abertas pela cidade.
+              Encontrões, one-shots de RPG, torneios e jogatinas em Manaus.
             </p>
           </div>
         </div>
@@ -283,7 +283,7 @@ export function EventsBoard({
               {neighborhoodFilter !== "all" || searchQuery
                 ? "Tente limpar os filtros de bairro ou busca para ver mais eventos."
                 : timeFilter === "upcoming"
-                  ? "Seja o primeiro a divulgar um encontrão ou torneio em Manaus!"
+                  ? "Divulgue o próximo encontrão de Board Games ou RPG em Manaus!"
                   : "Ainda não há eventos passados registrados neste filtro."}
             </p>
             {(neighborhoodFilter !== "all" || searchQuery) && (

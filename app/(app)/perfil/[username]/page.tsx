@@ -20,8 +20,8 @@ export async function generateMetadata({
   const { username } = await params;
   const cleanUsername = decodeURIComponent(username);
   return {
-    title: `@${cleanUsername} | BG Manaus`,
-    description: `Perfil e ludoteca de @${cleanUsername} na comunidade de board games de Manaus/AM.`,
+    title: `@${cleanUsername}`,
+    description: `Perfil e ludoteca de @${cleanUsername} no Mesa Aberta Manaus (Board Games & RPG).`,
   };
 }
 

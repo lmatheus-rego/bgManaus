@@ -236,8 +236,8 @@ export function VenueFormDialog({
           </DialogTitle>
           <DialogDescription>
             {mode === "admin"
-              ? "Cadastre diretamente uma luderia, loja de jogos ou espaço de jogatina aprovado na vitrine oficial."
-              : "Indique uma loja, luderia ou café em Manaus que venda, alugue ou tenha mesas para jogos de tabuleiro. Nossa equipe validará os dados antes de publicar."}
+              ? "Cadastre uma luderia, loja ou espaço para Board Games & RPG."
+              : "Indique uma loja, luderia ou espaço de Board Games & RPG em Manaus para moderação."}
           </DialogDescription>
         </DialogHeader>
 
@@ -258,7 +258,7 @@ export function VenueFormDialog({
 
           <div className="space-y-2">
             <Label>Serviços oferecidos *</Label>
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2">
               {VENUE_SERVICES.map((item) => {
                 const selected = services.includes(item.value);
                 return (

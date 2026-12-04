@@ -11,11 +11,12 @@ export type GameSource = "ludopedia" | "bgdb" | "manual";
 export type ListingType = "none" | "sale" | "trade" | "both";
 export type TableDifficulty = "light" | "medium" | "heavy";
 export type TableStatus = "open" | "full" | "cancelled" | "finished";
+export type TableCategory = "boardgame" | "rpg" | "both";
 export type AddressVisibility = "public" | "approved" | "neighborhood_only";
 export type ParticipantStatus = "pending" | "approved" | "rejected";
 export type CompetitionType = "individual" | "team";
 export type CompetitionStatus = "upcoming" | "active" | "finished";
-export type VenueService = "venda" | "aluguel" | "jogatina";
+export type VenueService = "venda" | "aluguel" | "jogatina" | "rpg";
 export type VenueStatus = "pending" | "approved" | "rejected";
 
 export interface Database {
@@ -225,6 +226,8 @@ export interface Database {
           public_address: string | null;
           latitude: number | null;
           longitude: number | null;
+          category?: TableCategory;
+          decide_on_spot?: boolean;
           status: TableStatus;
           created_at: string;
         };
@@ -243,6 +246,8 @@ export interface Database {
           public_address?: string | null;
           latitude?: number | null;
           longitude?: number | null;
+          category?: TableCategory;
+          decide_on_spot?: boolean;
           status?: TableStatus;
           created_at?: string;
         };
@@ -261,6 +266,8 @@ export interface Database {
           public_address?: string | null;
           latitude?: number | null;
           longitude?: number | null;
+          category?: TableCategory;
+          decide_on_spot?: boolean;
           status?: TableStatus;
           created_at?: string;
         };

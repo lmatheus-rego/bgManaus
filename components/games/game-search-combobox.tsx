@@ -11,7 +11,10 @@ import {
   Search,
   Users,
 } from "lucide-react";
-import { createManualGameAction } from "@/actions/games";
+import {
+  createManualGameAction,
+  ensureGameInCatalogAction,
+} from "@/actions/games";
 import { MECHANICS_OPTIONS } from "@/lib/constants/manaus";
 import type { Game } from "@/types/database";
 import { cn } from "@/lib/utils";
@@ -38,7 +41,7 @@ interface GameSearchComboboxProps {
 
 export function GameSearchCombobox({
   onSelect,
-  placeholder = "Buscar jogo (ex.: Catan, Wingspan, Azul, Ticket to Ride)...",
+  placeholder = "Buscar board game ou RPG (ex.: Catan, D&D, Tormenta20)...",
   selectedGameIds = [],
   disabled = false,
   className,
@@ -49,6 +52,7 @@ export function GameSearchCombobox({
   const [hasError, setHasError] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Estado do modal manual
@@ -80,7 +84,7 @@ export function GameSearchCombobox({
 
     const trimmed = query.trim();
     const controller = new AbortController();
-    const delay = trimmed.length === 0 ? 50 : 300;
+    const delay = trimmed.length === 0 ? 40 : 260;
 
     const timer = setTimeout(async () => {
       setIsLoading(true);
@@ -109,7 +113,38 @@ export function GameSearchCombobox({
     };
   }, [query, isOpen]);
 
-  function handleSelectGame(game: Game) {
+  async function handleSelectGame(game: Game) {
+    if (game.id.startsWith("pending:")) {
+      setResolvingId(game.id);
+      try {
+        const res = await ensureGameInCatalogAction({
+          external_id:
+            game.external_id ?? game.id.replace(/^pending:/, ""),
+          source: game.source,
+          title: game.title,
+          original_title: game.original_title,
+          cover_url: game.cover_url,
+          weight: game.weight,
+          playtime_minutes: game.playtime_minutes,
+          min_players: game.min_players,
+          max_players: game.max_players,
+          mechanics: game.mechanics,
+        });
+
+        if (!res.success) {
+          toast.error(res.error);
+          return;
+        }
+
+        onSelect(res.data);
+        setQuery("");
+        setIsOpen(false);
+      } finally {
+        setResolvingId(null);
+      }
+      return;
+    }
+
     onSelect(game);
     setQuery("");
     setIsOpen(false);
@@ -152,7 +187,7 @@ export function GameSearchCombobox({
         return;
       }
 
-      toast.success(`"${result.data.title}" cadastrado no catálogo!`);
+      toast.success(`"${result.data.title}" cadastrado!`);
       onSelect(result.data);
       setManualOpen(false);
       setQuery("");
@@ -179,7 +214,7 @@ export function GameSearchCombobox({
           placeholder={placeholder}
           className="pl-9 pr-9"
         />
-        {isLoading && (
+        {(isLoading || resolvingId) && (
           <Loader2 className="absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-primary" />
         )}
       </div>
@@ -188,30 +223,30 @@ export function GameSearchCombobox({
         <div className="absolute z-50 mt-1.5 w-full overflow-hidden rounded-xl border border-border bg-popover shadow-xl">
           <div className="border-b border-border/70 bg-muted/40 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
             {query.trim().length < 2
-              ? "Sugestões populares do catálogo (digite para buscar mais títulos)"
+              ? "Sugestões populares (Board Games & RPG)"
               : `Resultados para "${query.trim()}"`}
           </div>
           <div className="max-h-80 overflow-y-auto p-1.5">
             {isLoading && results.length === 0 ? (
               <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
                 <Loader2 className="size-4 animate-spin text-primary" />
-                Buscando jogos no catálogo e base internacional...
+                Buscando jogos...
               </div>
             ) : hasError ? (
               <div className="py-5 text-center text-sm text-muted-foreground">
-                Não foi possível consultar o servidor agora. Use o cadastro
-                manual abaixo.
+                Erro temporário na busca. Cadastre manualmente abaixo.
               </div>
             ) : results.length > 0 ? (
               <ul className="space-y-1">
                 {results.map((game) => {
                   const alreadySelected = selectedGameIds.includes(game.id);
+                  const isResolvingThis = resolvingId === game.id;
                   return (
                     <li key={game.id}>
                       <button
                         type="button"
-                        disabled={alreadySelected}
-                        onClick={() => handleSelectGame(game)}
+                        disabled={alreadySelected || Boolean(resolvingId)}
+                        onClick={() => void handleSelectGame(game)}
                         className={cn(
                           "flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors",
                           alreadySelected
@@ -219,8 +254,10 @@ export function GameSearchCombobox({
                             : "hover:bg-muted"
                         )}
                       >
-                        <div className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
-                          {game.cover_url ? (
+                        <div className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+                          {isResolvingThis ? (
+                            <Loader2 className="size-4 animate-spin text-primary" />
+                          ) : game.cover_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={game.cover_url}
@@ -228,7 +265,7 @@ export function GameSearchCombobox({
                               className="size-full object-cover"
                             />
                           ) : (
-                            <Dice5 className="size-5 text-primary/70" />
+                            <Dice5 className="size-5 text-primary/75" />
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
@@ -248,7 +285,7 @@ export function GameSearchCombobox({
                                 {game.original_title}
                               </p>
                             )}
-                          <div className="mt-1 flex flex-wrap items-center gap-2.5 text-[11px] text-muted-foreground">
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2.5 text-[11px] text-muted-foreground">
                             {(game.min_players || game.max_players) && (
                               <span className="inline-flex items-center gap-1">
                                 <Users className="size-3 text-primary" />
@@ -277,7 +314,7 @@ export function GameSearchCombobox({
               </ul>
             ) : (
               <div className="py-5 text-center text-sm text-muted-foreground">
-                Nenhum jogo encontrado para &ldquo;{query.trim()}&rdquo;.
+                Nenhum título encontrado para &ldquo;{query.trim()}&rdquo;.
               </div>
             )}
           </div>
@@ -291,7 +328,7 @@ export function GameSearchCombobox({
               onClick={openManualModal}
             >
               <PlusCircle className="size-4" />
-              Não encontrou? Cadastrar jogo manualmente
+              Não encontrou? Cadastrar jogo ou RPG manualmente
             </Button>
           </div>
         </div>
@@ -301,20 +338,19 @@ export function GameSearchCombobox({
       <Dialog open={manualOpen} onOpenChange={setManualOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Cadastrar jogo manualmente</DialogTitle>
+            <DialogTitle>Cadastrar jogo ou RPG</DialogTitle>
             <DialogDescription>
-              Adicione o título em português ao catálogo comunitário de Manaus
-              para usá-lo em mesas, bazar e ludoteca.
+              Adicione ao catálogo para usar em mesas, bazar e ludoteca.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleManualSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="manual-title">Nome do jogo (PT-BR) *</Label>
+              <Label htmlFor="manual-title">Nome (PT-BR) *</Label>
               <Input
                 id="manual-title"
                 required
-                placeholder="Ex.: Descobrindo a Amazônia"
+                placeholder="Ex.: Tormenta20 ou Descobrindo a Amazônia"
                 value={manualTitle}
                 onChange={(e) => setManualTitle(e.target.value)}
                 disabled={isSavingManual}
@@ -326,7 +362,7 @@ export function GameSearchCombobox({
                 <Label htmlFor="manual-original">Nome original (opcional)</Label>
                 <Input
                   id="manual-original"
-                  placeholder="Ex.: Discovering Amazon"
+                  placeholder="Opcional"
                   value={manualOriginal}
                   onChange={(e) => setManualOriginal(e.target.value)}
                   disabled={isSavingManual}
@@ -398,7 +434,7 @@ export function GameSearchCombobox({
             </div>
 
             <div className="space-y-1.5">
-              <Label>Mecânicas principais</Label>
+              <Label>Mecânicas / Estilo</Label>
               <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto rounded-lg border border-border p-2">
                 {MECHANICS_OPTIONS.map((mech) => {
                   const selected = manualMechanics.includes(mech);

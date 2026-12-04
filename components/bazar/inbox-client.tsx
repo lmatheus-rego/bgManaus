@@ -362,7 +362,7 @@ export function InboxClient({
             Mensagens e Negociações
           </h1>
           <p className="text-sm text-muted-foreground">
-            Conversas privadas em tempo real com jogadores do Bazar de Manaus.
+            Conversas privadas em tempo real do Bazar Mesa Aberta Manaus.
           </p>
         </div>
         <Link
@@ -386,9 +386,9 @@ export function InboxClient({
             Nenhuma conversa iniciada ainda
           </h2>
           <p className="mt-1 max-w-md text-sm text-muted-foreground">
-            Explore os jogos anunciados no Bazar de Manaus e clique em{" "}
+            Explore os Board Games & RPGs anunciados no Bazar e clique em{" "}
             <strong className="text-foreground">Negociar</strong> para conversar
-            diretamente com o dono do exemplar.
+            com o anunciante.
           </p>
           <Link
             href="/bazar"

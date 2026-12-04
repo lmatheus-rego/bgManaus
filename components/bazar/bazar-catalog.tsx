@@ -224,15 +224,14 @@ export function BazarCatalog({ listings, currentUserId }: BazarCatalogProps) {
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
               <ShoppingBag className="size-3.5" />
-              Bazar da Comunidade • Manaus/AM
+              Mesa Aberta Manaus • Bazar Local
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Bazar de Usados
+              Bazar de Board Games & RPG
             </h1>
             <p className="max-w-2xl text-sm text-muted-foreground">
-              Compre, venda ou troque jogos de tabuleiro diretamente com outros
-              jogadores de Manaus, combinando a entrega por bairro sem frete
-              caro.
+              Compra, venda e troca de jogos e livros de RPG por bairro em
+              Manaus, sem frete caro.
             </p>
           </div>
 

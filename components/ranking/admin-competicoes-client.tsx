@@ -334,8 +334,8 @@ export function AdminCompeticoesClient({
               Painel de Competições LABG
             </h1>
             <p className="text-sm text-muted-foreground">
-              Crie etapas mensais e lance as pontuações oficiais da Liga
-              Amazonense de Board Game (BG Manaus).
+              Crie etapas mensais e lance pontuações oficiais da LABG (Mesa
+              Aberta Manaus).
             </p>
           </div>
         </div>

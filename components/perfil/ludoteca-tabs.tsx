@@ -216,9 +216,11 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
           const game = item.game;
           if (!game) return null;
 
+          const itemPhotos = item.photos ?? [];
+          const gameMechanics = game.mechanics ?? [];
           const displayCover =
-            isListingsTab && item.photos.length > 0
-              ? item.photos[0]
+            isListingsTab && itemPhotos.length > 0
+              ? itemPhotos[0]
               : game.cover_url;
           const isRemoving = pendingKey === `${item.id}:remove`;
 
@@ -277,9 +279,9 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
                 </div>
 
                 {/* Mecânicas */}
-                {game.mechanics.length > 0 && (
+                {gameMechanics.length > 0 && (
                   <div className="flex flex-wrap gap-1">
-                    {game.mechanics.slice(0, 3).map((mech) => (
+                    {gameMechanics.slice(0, 3).map((mech) => (
                       <Badge
                         key={mech}
                         variant="secondary"
@@ -541,7 +543,7 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
             ownedGames,
             "Nenhum jogo na coleção ainda",
             isOwnProfile
-              ? "Use a busca acima para cadastrar os board games que você tem na estante."
+              ? "Use a busca acima para cadastrar os board games e RPGs da sua estante."
               : "Este jogador ainda não adicionou jogos à coleção."
           )}
         </TabsContent>

@@ -3,9 +3,10 @@
 import { Suspense, useState, useTransition } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { toast } from "sonner";
 import { Loader2, LogIn } from "lucide-react";
+import { toast } from "sonner";
 import { signInAction } from "@/actions/auth";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -34,22 +35,36 @@ function LoginFormContent() {
         toast.error(result.error);
         return;
       }
-      toast.success("Bem-vindo(a) de volta ao BG Manaus!");
+      toast.success("Bem-vindo(a) ao Mesa Aberta Manaus!");
       window.location.assign(result.data.redirectTo);
     });
   }
 
   return (
-    <Card className="border-border shadow-sm">
+    <Card className="border-border shadow-md">
       <CardHeader>
         <CardTitle className="text-xl">Entrar na comunidade</CardTitle>
         <CardDescription>
-          Acesse sua conta para participar de mesas presenciais, anunciar no
-          bazar e acompanhar sua ludoteca.
+          Acesse sua conta para participar de mesas de board games e RPG em
+          Manaus.
         </CardDescription>
       </CardHeader>
-      <form onSubmit={handleSubmit}>
-        <CardContent className="space-y-4">
+      <CardContent className="space-y-4">
+        <GoogleAuthButton
+          mode="login"
+          redirectTo={redirectTo}
+          disabled={isPending}
+        />
+
+        <div className="relative flex items-center py-1">
+          <span className="flex-1 border-t border-border" />
+          <span className="px-3 text-xs text-muted-foreground">
+            ou entre com e-mail
+          </span>
+          <span className="flex-1 border-t border-border" />
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="email">E-mail</Label>
             <Input
@@ -76,8 +91,6 @@ function LoginFormContent() {
               disabled={isPending}
             />
           </div>
-        </CardContent>
-        <CardFooter className="mt-4 flex flex-col gap-3">
           <Button type="submit" className="w-full" disabled={isPending}>
             {isPending ? (
               <Loader2 className="size-4 animate-spin" />
@@ -86,17 +99,19 @@ function LoginFormContent() {
             )}
             Entrar
           </Button>
-          <p className="text-center text-sm text-muted-foreground">
-            Ainda não tem conta?{" "}
-            <Link
-              href="/cadastro"
-              className="font-semibold text-primary hover:underline"
-            >
-              Cadastre-se gratuitamente
-            </Link>
-          </p>
-        </CardFooter>
-      </form>
+        </form>
+      </CardContent>
+      <CardFooter className="justify-center border-t border-border/70 pt-4">
+        <p className="text-center text-sm text-muted-foreground">
+          Ainda não tem conta?{" "}
+          <Link
+            href="/cadastro"
+            className="font-semibold text-primary hover:underline"
+          >
+            Cadastre-se gratuitamente
+          </Link>
+        </p>
+      </CardFooter>
     </Card>
   );
 }

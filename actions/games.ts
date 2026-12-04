@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import type { ActionResult, Game } from "@/types/database";
+import type { ActionResult, Game, GameSource } from "@/types/database";
 
 const manualGameSchema = z.object({
   title: z
@@ -47,6 +47,92 @@ const manualGameSchema = z.object({
     .optional(),
   mechanics: z.array(z.string().trim().min(1)).optional(),
 });
+
+const ensureGameSchema = z.object({
+  external_id: z.string().trim().min(1),
+  source: z.enum(["ludopedia", "bgdb", "manual"]),
+  title: z.string().trim().min(1).max(160),
+  original_title: z.string().trim().max(160).nullable().optional(),
+  cover_url: z.string().trim().nullable().optional(),
+  weight: z.number().min(1).max(5).nullable().optional(),
+  playtime_minutes: z.number().int().positive().nullable().optional(),
+  min_players: z.number().int().positive().nullable().optional(),
+  max_players: z.number().int().positive().nullable().optional(),
+  mechanics: z.array(z.string()).optional(),
+});
+
+export async function ensureGameInCatalogAction(input: {
+  external_id: string;
+  source: GameSource;
+  title: string;
+  original_title?: string | null;
+  cover_url?: string | null;
+  weight?: number | null;
+  playtime_minutes?: number | null;
+  min_players?: number | null;
+  max_players?: number | null;
+  mechanics?: string[];
+}): Promise<ActionResult<Game>> {
+  const parsed = ensureGameSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: "Dados inválidos para registrar o jogo no catálogo.",
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      success: false,
+      error: "Faça login para selecionar jogos no catálogo.",
+    };
+  }
+
+  const { data: existing } = await supabase
+    .from("games")
+    .select("*")
+    .eq("external_id", parsed.data.external_id)
+    .maybeSingle();
+
+  if (existing) {
+    return { success: true, data: existing };
+  }
+
+  const { data: inserted, error } = await supabase
+    .from("games")
+    .upsert(
+      {
+        external_id: parsed.data.external_id,
+        source: parsed.data.source,
+        title: parsed.data.title,
+        original_title: parsed.data.original_title ?? null,
+        cover_url: parsed.data.cover_url ?? null,
+        weight: parsed.data.weight ?? null,
+        playtime_minutes: parsed.data.playtime_minutes ?? null,
+        min_players: parsed.data.min_players ?? null,
+        max_players: parsed.data.max_players ?? null,
+        mechanics: parsed.data.mechanics ?? [],
+      },
+      { onConflict: "external_id" }
+    )
+    .select("*")
+    .single();
+
+  if (error || !inserted) {
+    return {
+      success: false,
+      error:
+        error?.message ?? "Não foi possível registrar o jogo no catálogo.",
+    };
+  }
+
+  return { success: true, data: inserted };
+}
 
 export async function createManualGameAction(input: {
   title: string;

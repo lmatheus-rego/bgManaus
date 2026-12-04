@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Ranking Oficial LABG",
   description:
-    "Ranking Oficial da LABG (Liga Amazonense de Board Game) em Manaus/AM: etapas mensais e classificação geral da temporada anual.",
+    "Ranking Oficial da LABG no Mesa Aberta Manaus: etapas mensais e classificação da temporada anual.",
 };
 
 interface RankingPageProps {

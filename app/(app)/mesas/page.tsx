@@ -1,14 +1,20 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import {
+  GAME_TABLE_BASE_COLUMNS,
   GAME_TABLE_SAFE_COLUMNS,
   NEIGHBORHOOD_ALIASES,
   isValidManausNeighborhood,
   normalizeNeighborhood,
 } from "@/lib/constants/manaus";
 import { createClient } from "@/lib/supabase/server";
-import type { GameTableSafe, TableDifficulty } from "@/types/database";
+import type {
+  GameTableSafe,
+  TableCategory,
+  TableDifficulty,
+} from "@/types/database";
 import { MesasFilters } from "@/components/mesas/mesas-filters";
 import {
   MesasView,
@@ -21,8 +27,18 @@ import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
+export const metadata: Metadata = {
+  title: "Mesas — Mesa Aberta Manaus",
+  description:
+    "Encontre mesas presenciais de Board Games e RPG de Mesa em Manaus.",
+};
+
+const GAME_TABLE_EXTENDED_COLUMNS =
+  "id, host_id, title, description, scheduled_at, estimated_duration_minutes, max_players, difficulty, neighborhood, status, address_visibility, public_address, latitude, longitude, created_at, category, decide_on_spot" as const;
+
 interface MesasPageProps {
   searchParams: Promise<{
+    tipo?: string;
     bairro?: string;
     dificuldade?: string;
     jogo?: string;
@@ -32,10 +48,16 @@ interface MesasPageProps {
 
 export default async function MesasPage({ searchParams }: MesasPageProps) {
   const params = await searchParams;
+  const tipoParam = params.tipo?.trim() ?? "";
   const bairroParam = params.bairro?.trim() ?? "";
   const dificuldadeParam = params.dificuldade?.trim() ?? "";
   const jogoParam = params.jogo?.trim() ?? "";
   const vagasAbertas = params.vagas === "abertas";
+
+  const validCategory: TableCategory | undefined =
+    tipoParam === "boardgame" || tipoParam === "rpg" || tipoParam === "both"
+      ? tipoParam
+      : undefined;
 
   const validNeighborhood =
     bairroParam && isValidManausNeighborhood(bairroParam)
@@ -60,33 +82,71 @@ export default async function MesasPage({ searchParams }: MesasPageProps) {
     try {
       const supabase = await createClient();
 
-      let query = supabase
-        .from("game_tables")
-        .select(GAME_TABLE_SAFE_COLUMNS)
-        .order("scheduled_at", { ascending: true });
+      const neighborhoodValues = validNeighborhood
+        ? [
+            validNeighborhood,
+            ...Object.entries(NEIGHBORHOOD_ALIASES)
+              .filter(([, target]) => target === validNeighborhood)
+              .map(([alias]) => alias),
+          ]
+        : null;
 
-      if (validNeighborhood) {
-        const aliasMatches = Object.entries(NEIGHBORHOOD_ALIASES)
-          .filter(([, target]) => target === validNeighborhood)
-          .map(([alias]) => alias);
+      async function fetchTablesWithSelect<
+        TCols extends
+          | typeof GAME_TABLE_EXTENDED_COLUMNS
+          | typeof GAME_TABLE_SAFE_COLUMNS
+          | typeof GAME_TABLE_BASE_COLUMNS,
+      >(columns: TCols) {
+        let query = supabase
+          .from("game_tables")
+          .select(columns)
+          .order("scheduled_at", { ascending: true });
 
-        if (aliasMatches.length > 0) {
-          query = query.in("neighborhood", [validNeighborhood, ...aliasMatches]);
+        if (neighborhoodValues && neighborhoodValues.length > 0) {
+          query =
+            neighborhoodValues.length > 1
+              ? query.in("neighborhood", neighborhoodValues)
+              : query.eq("neighborhood", neighborhoodValues[0]);
+        }
+
+        if (validDifficulty) {
+          query = query.eq("difficulty", validDifficulty);
+        }
+
+        if (vagasAbertas) {
+          query = query.eq("status", "open");
+        }
+
+        return query;
+      }
+
+      let tables: GameTableSafe[] = [];
+      const resExtended = await fetchTablesWithSelect(
+        GAME_TABLE_EXTENDED_COLUMNS
+      );
+
+      if (!resExtended.error && resExtended.data) {
+        tables = resExtended.data as GameTableSafe[];
+      } else {
+        const resSafe = await fetchTablesWithSelect(GAME_TABLE_SAFE_COLUMNS);
+        if (!resSafe.error && resSafe.data) {
+          tables = resSafe.data as GameTableSafe[];
         } else {
-          query = query.eq("neighborhood", validNeighborhood);
+          const resBase = await fetchTablesWithSelect(GAME_TABLE_BASE_COLUMNS);
+          tables = ((resBase.data ?? []) as Array<
+            Omit<
+              GameTableSafe,
+              "address_visibility" | "public_address" | "latitude" | "longitude"
+            >
+          >).map((row) => ({
+            ...row,
+            address_visibility: "approved",
+            public_address: null,
+            latitude: null,
+            longitude: null,
+          }));
         }
       }
-
-      if (validDifficulty) {
-        query = query.eq("difficulty", validDifficulty);
-      }
-
-      if (vagasAbertas) {
-        query = query.eq("status", "open");
-      }
-
-      const { data: tablesData } = await query;
-      const tables = (tablesData ?? []) as GameTableSafe[];
 
       if (tables.length > 0) {
         const tableIds = tables.map((t) => t.id);
@@ -193,9 +253,15 @@ export default async function MesasPage({ searchParams }: MesasPageProps) {
     }
   }
 
-  // Filtros de busca textual (título da mesa ou jogo) e vagas abertas
   const searchLower = jogoParam.toLowerCase();
   const filteredTables = enrichedTables.filter((item) => {
+    if (validCategory) {
+      const tableCategory = item.table.category ?? "boardgame";
+      if (tableCategory !== validCategory) {
+        return false;
+      }
+    }
+
     if (vagasAbertas) {
       if (
         item.table.status !== "open" ||
@@ -220,7 +286,6 @@ export default async function MesasPage({ searchParams }: MesasPageProps) {
     return true;
   });
 
-  // Ordenar mesas ativas primeiro, depois encerradas/canceladas
   filteredTables.sort((a, b) => {
     const aInactive =
       a.table.status === "cancelled" || a.table.status === "finished";
@@ -233,16 +298,14 @@ export default async function MesasPage({ searchParams }: MesasPageProps) {
   });
 
   return (
-    <div className="space-y-6">
-      {/* Cabeçalho */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Mesas Presenciais em Manaus
+            Mesas em Manaus
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Encontre partidas abertas perto do seu bairro ou organize a próxima
-            jogatina da comunidade.
+            Board Games e RPG de Mesa perto de você.
           </p>
         </div>
         <Link
@@ -256,13 +319,13 @@ export default async function MesasPage({ searchParams }: MesasPageProps) {
         </Link>
       </div>
 
-      {/* Filtros */}
       <Suspense
         fallback={
           <div className="h-20 rounded-xl border border-border bg-card" />
         }
       >
         <MesasFilters
+          initialCategory={validCategory ?? "all"}
           initialNeighborhood={validNeighborhood ?? "all"}
           initialDifficulty={validDifficulty ?? "all"}
           initialQuery={jogoParam}
@@ -270,7 +333,6 @@ export default async function MesasPage({ searchParams }: MesasPageProps) {
         />
       </Suspense>
 
-      {/* Listagem em Grade com Desenho da Mesa ou Mapa de Manaus */}
       <MesasView tables={filteredTables} />
     </div>
   );

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
+  GAME_TABLE_BASE_COLUMNS,
   GAME_TABLE_SAFE_COLUMNS,
   getNeighborhoodCoords,
   isValidManausNeighborhood,
@@ -14,9 +15,23 @@ import type {
   AddressVisibility,
   Message,
   ParticipantStatus,
+  TableCategory,
   TableDifficulty,
   TableStatus,
 } from "@/types/database";
+
+function isMissingColumnError(
+  error: { code?: string; message?: string } | null | undefined
+): boolean {
+  if (!error) return false;
+  if (error.code === "42703" || error.code === "PGRST204") return true;
+  const msg = (error.message ?? "").toLowerCase();
+  return (
+    msg.includes("schema cache") ||
+    (msg.includes("column") &&
+      (msg.includes("does not exist") || msg.includes("could not find")))
+  );
+}
 
 const createTableSchema = z
   .object({
@@ -55,6 +70,13 @@ const createTableSchema = z
     difficulty: z.enum(["light", "medium", "heavy"], {
       message: "Selecione uma dificuldade válida.",
     }),
+    category: z
+      .enum(["boardgame", "rpg", "both"], {
+        message: "Selecione um tipo válido de mesa.",
+      })
+      .optional()
+      .default("boardgame"),
+    decideOnSpot: z.boolean().optional().default(false),
     neighborhood: z
       .string()
       .trim()
@@ -74,7 +96,8 @@ const createTableSchema = z
       .nullable(),
     gameIds: z
       .array(z.string().uuid("Identificador de jogo inválido."))
-      .min(1, "Selecione pelo menos 1 jogo para a mesa."),
+      .optional()
+      .default([]),
   })
   .superRefine((data, ctx) => {
     if (data.addressVisibility !== "neighborhood_only") {
@@ -130,10 +153,12 @@ export interface CreateTableInput {
   estimatedDurationMinutes?: number | null;
   maxPlayers: number;
   difficulty: TableDifficulty;
+  category?: TableCategory;
+  decideOnSpot?: boolean;
   neighborhood: string;
   addressVisibility?: AddressVisibility;
   fullAddress?: string | null;
-  gameIds: string[];
+  gameIds?: string[];
 }
 
 export async function createTableAction(
@@ -174,56 +199,107 @@ export async function createTableAction(
   const publicAddressToSave =
     addressVisibility === "public" ? trimmedAddress : null;
 
-  const { data: table, error: tableError } = await supabase
+  const basePayload = {
+    host_id: user.id,
+    title: parsed.data.title,
+    description: parsed.data.description || null,
+    scheduled_at: scheduledIso,
+    estimated_duration_minutes: parsed.data.estimatedDurationMinutes ?? null,
+    max_players: parsed.data.maxPlayers,
+    difficulty: parsed.data.difficulty,
+    neighborhood: normalizedNeighborhood,
+    full_address: fullAddressToSave,
+    status: "open" as const,
+  };
+
+  const evolutionPayload = {
+    ...basePayload,
+    address_visibility: addressVisibility,
+    public_address: publicAddressToSave,
+    latitude: coords.lat,
+    longitude: coords.lng,
+  };
+
+  const fullPayload = {
+    ...evolutionPayload,
+    category: parsed.data.category,
+    decide_on_spot: parsed.data.decideOnSpot || uniqueGameIds.length === 0,
+  };
+
+  let createdTableId: string | null = null;
+  let lastError: { code?: string; message?: string } | null = null;
+
+  const attemptFull = await supabase
     .from("game_tables")
-    .insert({
-      host_id: user.id,
-      title: parsed.data.title,
-      description: parsed.data.description || null,
-      scheduled_at: scheduledIso,
-      estimated_duration_minutes: parsed.data.estimatedDurationMinutes ?? null,
-      max_players: parsed.data.maxPlayers,
-      difficulty: parsed.data.difficulty,
-      neighborhood: normalizedNeighborhood,
-      address_visibility: addressVisibility,
-      full_address: fullAddressToSave,
-      public_address: publicAddressToSave,
-      latitude: coords.lat,
-      longitude: coords.lng,
-      status: "open",
-    })
+    .insert(fullPayload)
     .select(GAME_TABLE_SAFE_COLUMNS)
     .single();
 
-  if (tableError || !table) {
+  if (attemptFull.data) {
+    createdTableId = attemptFull.data.id;
+  } else {
+    lastError = attemptFull.error;
+
+    if (isMissingColumnError(attemptFull.error)) {
+      const attemptEvolution = await supabase
+        .from("game_tables")
+        .insert(evolutionPayload)
+        .select(GAME_TABLE_SAFE_COLUMNS)
+        .single();
+
+      if (attemptEvolution.data) {
+        createdTableId = attemptEvolution.data.id;
+      } else {
+        lastError = attemptEvolution.error;
+
+        if (isMissingColumnError(attemptEvolution.error)) {
+          const attemptBase = await supabase
+            .from("game_tables")
+            .insert(basePayload)
+            .select(GAME_TABLE_BASE_COLUMNS)
+            .single();
+
+          if (attemptBase.data) {
+            createdTableId = attemptBase.data.id;
+          } else {
+            lastError = attemptBase.error;
+          }
+        }
+      }
+    }
+  }
+
+  if (!createdTableId) {
     return {
       success: false,
       error:
-        tableError?.message ?? "Não foi possível criar a mesa no momento.",
+        lastError?.message ?? "Não foi possível criar a mesa no momento.",
     };
   }
 
-  const tableGamesPayload = uniqueGameIds.map((gameId) => ({
-    table_id: table.id,
-    game_id: gameId,
-  }));
+  if (uniqueGameIds.length > 0) {
+    const tableGamesPayload = uniqueGameIds.map((gameId) => ({
+      table_id: createdTableId,
+      game_id: gameId,
+    }));
 
-  const { error: gamesError } = await supabase
-    .from("table_games")
-    .insert(tableGamesPayload);
+    const { error: gamesError } = await supabase
+      .from("table_games")
+      .insert(tableGamesPayload);
 
-  if (gamesError) {
-    await supabase.from("game_tables").delete().eq("id", table.id);
-    return {
-      success: false,
-      error: "Não foi possível vincular os jogos selecionados à mesa.",
-    };
+    if (gamesError) {
+      await supabase.from("game_tables").delete().eq("id", createdTableId);
+      return {
+        success: false,
+        error: "Não foi possível vincular os jogos selecionados à mesa.",
+      };
+    }
   }
 
   revalidatePath("/mesas");
   revalidatePath("/");
 
-  return { success: true, data: { id: table.id } };
+  return { success: true, data: { id: createdTableId } };
 }
 
 export async function requestJoinTableAction(

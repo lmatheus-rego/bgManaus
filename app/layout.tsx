@@ -17,11 +17,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "BG Manaus — Comunidade de Board Games & LABG",
-    template: "%s | BG Manaus",
+    default: "Mesa Aberta Manaus — Board Games & RPG em Manaus/AM",
+    template: "%s | Mesa Aberta Manaus",
   },
   description:
-    "Portal da comunidade de board games de Manaus/AM: mesas presenciais com mapa, bazar manauara, ranking oficial da LABG, lugares para jogar e eventos.",
+    "Portal da comunidade de Board Games e RPG de Manaus/AM: mesas presenciais com mapa, bazar manauara, ranking oficial da LABG, luderias e eventos.",
 };
 
 export default function RootLayout({

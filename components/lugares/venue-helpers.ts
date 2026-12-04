@@ -19,10 +19,20 @@ export const VENUE_SERVICE_BADGES: Record<
     label: "Espaço para Jogar / Luderia",
     className: "border-amber-500/35 bg-amber-500/15 text-amber-300",
   },
+  rpg: {
+    shortLabel: "RPG",
+    label: "Mesas de RPG",
+    className: "border-violet-500/35 bg-violet-500/15 text-violet-300",
+  },
 };
 
 export function isVenueService(value: string): value is VenueService {
-  return value === "venda" || value === "aluguel" || value === "jogatina";
+  return (
+    value === "venda" ||
+    value === "aluguel" ||
+    value === "jogatina" ||
+    value === "rpg"
+  );
 }
 
 export function buildWhatsappHref(phone: string | null | undefined): string | null {

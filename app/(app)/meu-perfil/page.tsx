@@ -13,9 +13,9 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Meu Perfil e Ludoteca | BG Manaus",
+  title: "Meu Perfil e Ludoteca",
   description:
-    "Gerencie seu perfil de jogador, favoritos, disponibilidade, coleção de jogos e anúncios na comunidade BG Manaus.",
+    "Gerencie seu perfil de jogador, favoritos, disponibilidade, ludoteca de Board Games & RPG e anúncios no Mesa Aberta Manaus.",
 };
 
 export default async function MeuPerfilPage() {
