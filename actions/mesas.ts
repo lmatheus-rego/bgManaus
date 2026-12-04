@@ -9,6 +9,7 @@ import {
   isValidManausNeighborhood,
   normalizeNeighborhood,
 } from "@/lib/constants/manaus";
+import { createUserNotification } from "@/lib/email/notifications";
 import { createClient } from "@/lib/supabase/server";
 import type {
   ActionResult,
@@ -412,6 +413,27 @@ export async function requestJoinTableAction(
     };
   }
 
+  const { data: requesterProfile } = await supabase
+    .from("profiles")
+    .select("username, full_name")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const requesterName =
+    requesterProfile?.full_name || requesterProfile?.username || "Um jogador";
+
+  await createUserNotification({
+    userId: table.host_id,
+    type: "table_join_request",
+    title: `Nova solicitação na mesa "${table.title}"`,
+    body: parsed.data.message
+      ? `${requesterName} pediu vaga na sua mesa: "${parsed.data.message}"`
+      : `${requesterName} pediu para participar da sua mesa "${table.title}".`,
+    link: `/mesas/${parsed.data.tableId}`,
+    emailSubject: `Nova solicitação de vaga: ${table.title}`,
+    emailCtaLabel: "Avaliar solicitação na mesa",
+  });
+
   revalidatePath(`/mesas/${parsed.data.tableId}`);
   revalidatePath("/mesas");
 
@@ -514,7 +536,7 @@ export async function updateParticipantStatusAction(
 
   const { data: targetParticipant } = await supabase
     .from("table_participants")
-    .select("id, status")
+    .select("id, user_id, status")
     .eq("id", parsed.data.participantId)
     .eq("table_id", parsed.data.tableId)
     .maybeSingle();
@@ -586,6 +608,21 @@ export async function updateParticipantStatusAction(
       .update({ status: "open" })
       .eq("id", parsed.data.tableId)
       .eq("host_id", user.id);
+  }
+
+  if (
+    parsed.data.status === "approved" &&
+    targetParticipant.status !== "approved"
+  ) {
+    await createUserNotification({
+      userId: targetParticipant.user_id,
+      type: "table_approved",
+      title: `Vaga confirmada em "${table.title}"`,
+      body: `O anfitrião aprovou sua participação na mesa "${table.title}". Confira os detalhes e o chat!`,
+      link: `/mesas/${parsed.data.tableId}`,
+      emailSubject: `Vaga confirmada: ${table.title}`,
+      emailCtaLabel: "Abrir mesa confirmada",
+    });
   }
 
   revalidatePath(`/mesas/${parsed.data.tableId}`);

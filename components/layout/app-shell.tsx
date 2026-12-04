@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { signOutAction } from "@/actions/auth";
 import { BrandLogo } from "@/components/layout/brand-logo";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { PlayerAvatar } from "@/components/layout/player-avatar";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -34,12 +35,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import type { Profile } from "@/types/database";
+import type { NotificationItem, Profile } from "@/types/database";
 
 interface AppShellProps {
   profile: Profile | null;
   isAuthenticated: boolean;
+  userId?: string | null;
   fallbackEmail?: string | null;
+  initialNotifications?: NotificationItem[];
   children: React.ReactNode;
 }
 
@@ -55,7 +58,9 @@ const PORTAL_NAV_ITEMS = [
 export function AppShell({
   profile,
   isAuthenticated,
+  userId,
   fallbackEmail,
+  initialNotifications = [],
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -146,11 +151,17 @@ export function AppShell({
             </div>
           </form>
 
-          {/* Painel do Jogador Logado: apenas avatar + apelido + alternador de tema */}
+          {/* Painel do Jogador Logado: tema + sininho + avatar e apelido */}
           <div className="flex items-center gap-2">
             <ThemeToggle />
             {isAuthenticated ? (
               <>
+                {userId && (
+                  <NotificationBell
+                    userId={userId}
+                    initialNotifications={initialNotifications}
+                  />
+                )}
                 <Link
                   href="/mensagens"
                   className={cn(

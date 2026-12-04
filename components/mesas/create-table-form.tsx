@@ -222,7 +222,7 @@ export function CreateTableForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       {/* 1. Tipo e Jogos */}
-      <Card>
+      <Card className="overflow-visible">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <Dice5 className="size-4 text-primary" />

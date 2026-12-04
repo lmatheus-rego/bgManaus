@@ -18,6 +18,11 @@ export type CompetitionType = "individual" | "team";
 export type CompetitionStatus = "upcoming" | "active" | "finished";
 export type VenueService = "venda" | "aluguel" | "jogatina" | "rpg";
 export type VenueStatus = "pending" | "approved" | "rejected";
+export type NotificationType =
+  | "table_join_request"
+  | "bazar_message"
+  | "table_approved"
+  | "system";
 
 export interface Database {
   public: {
@@ -717,6 +722,47 @@ export interface Database {
           },
         ];
       };
+      notifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          type: NotificationType;
+          title: string;
+          body: string;
+          link: string;
+          is_read: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          type: NotificationType;
+          title: string;
+          body: string;
+          link: string;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          type?: NotificationType;
+          title?: string;
+          body?: string;
+          link?: string;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       v_monthly_individual_ranking: {
@@ -812,6 +858,8 @@ export type Competition = Database["public"]["Tables"]["competitions"]["Row"];
 export type RankingPoint = Database["public"]["Tables"]["ranking_points"]["Row"];
 export type CommunityEvent = Database["public"]["Tables"]["events"]["Row"];
 export type Venue = Database["public"]["Tables"]["venues"]["Row"];
+export type NotificationItem =
+  Database["public"]["Tables"]["notifications"]["Row"];
 
 export type MonthlyIndividualRanking =
   Database["public"]["Views"]["v_monthly_individual_ranking"]["Row"];

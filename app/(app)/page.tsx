@@ -2,17 +2,14 @@ import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
-  Clock,
-  Compass,
   Dice5,
-  ExternalLink,
   MapPin,
   PlusCircle,
   ShoppingBag,
-  Sparkles,
   Store,
   Users,
 } from "lucide-react";
+import { HomeHeroCarousel } from "@/components/home/home-hero-carousel";
 import { HomeRankingCard } from "@/components/home/home-ranking-card";
 import { HomeTablesSection } from "@/components/home/home-tables-section";
 import type { HomeRankingPlayer, HomeTableItem } from "@/components/home/types";
@@ -165,29 +162,6 @@ function formatDateTimeManaus(isoDate: string): string {
     }).format(new Date(isoDate));
   } catch {
     return isoDate;
-  }
-}
-
-function getEventDayMonthManaus(isoDate: string): {
-  day: string;
-  monthShort: string;
-} {
-  try {
-    const date = new Date(isoDate);
-    const day = new Intl.DateTimeFormat("pt-BR", {
-      day: "2-digit",
-      timeZone: "America/Manaus",
-    }).format(date);
-    const monthShort = new Intl.DateTimeFormat("pt-BR", {
-      month: "short",
-      timeZone: "America/Manaus",
-    })
-      .format(date)
-      .replace(".", "")
-      .toUpperCase();
-    return { day, monthShort };
-  } catch {
-    return { day: "--", monthShort: "EVT" };
   }
 }
 
@@ -523,242 +497,17 @@ export default async function DashboardHomePage() {
   ];
 
   return (
-    <div className="space-y-8">
-      {/* Banner Hero Compacto Regional (Encontro das Águas + Textura Marajoara) */}
-      <section className="bg-encontro-aguas relative overflow-hidden rounded-2xl border border-primary/25 p-5 shadow-md sm:p-7">
-        <div
-          aria-hidden="true"
-          className="bg-marajoara-subtle pointer-events-none absolute inset-0 opacity-90"
-        />
-        <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo-mesa-aberta.png"
-              alt="Mesa Aberta Manaus"
-              className="size-20 shrink-0 object-contain drop-shadow-lg sm:size-24"
-            />
-            <div className="max-w-xl space-y-2">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/20 px-3 py-1 text-xs font-semibold text-amber-200">
-                <Sparkles className="size-3.5" />
-                Mesa Aberta Manaus • Board Games &amp; RPG
-              </div>
+    <div className="space-y-5">
+      {/* Carrossel no Topo: Criar/Entrar em Mesas + Próximos Eventos com Imagem */}
+      <HomeHeroCarousel events={highlightedEvents} />
 
-              <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-                Mesas presenciais de Board Games &amp; RPG em Manaus.
-              </h1>
-
-              <p className="text-sm leading-relaxed text-emerald-100/90">
-                Encontre mesas abertas por bairro, acompanhe o ranking LABG,
-                negocie no Bazar e descubra luderias na cidade.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 lg:max-w-md lg:justify-end">
-            <Link
-              href="/mesas/nova"
-              className={cn(
-                buttonVariants({ size: "default" }),
-                "gap-1.5 bg-amber-500 font-bold text-stone-950 hover:bg-amber-400"
-              )}
-            >
-              <PlusCircle className="size-4" />
-              Criar Mesa
-            </Link>
-            <Link
-              href="/mesas"
-              className={cn(
-                buttonVariants({ variant: "outline", size: "default" }),
-                "gap-1.5 border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-              )}
-            >
-              <Compass className="size-4 text-emerald-300" />
-              Ver Mesas
-            </Link>
-            <Link
-              href="/bazar"
-              className={cn(
-                buttonVariants({ variant: "outline", size: "default" }),
-                "gap-1.5 border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-              )}
-            >
-              <ShoppingBag className="size-4 text-amber-300" />
-              Bazar Manauara
-            </Link>
-            <Link
-              href="/lugares"
-              className={cn(
-                buttonVariants({ variant: "outline", size: "default" }),
-                "gap-1.5 border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-              )}
-            >
-              <Store className="size-4 text-sky-300" />
-              Lugares em Manaus
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Seção 1 (Destaque Principal): Próximos Eventos Presenciais */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight text-foreground">
-              Próximos Eventos
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Encontrões, sessões de RPG e etapas LABG em Manaus.
-            </p>
-          </div>
-          <Link
-            href="/eventos"
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "sm" }),
-              "gap-1 text-primary"
-            )}
-          >
-            Ir para Eventos
-            <ArrowRight className="size-4" />
-          </Link>
-        </div>
-
-        {highlightedEvents.length > 0 ? (
-          <div className="grid gap-4 md:grid-cols-3">
-            {highlightedEvents.map((ev) => {
-              const { day, monthShort } = getEventDayMonthManaus(ev.event_date);
-              return (
-                <Card
-                  key={ev.id}
-                  className="group flex flex-col justify-between overflow-hidden border-border transition-all hover:border-amber-500/40 hover:shadow-md"
-                >
-                  <div>
-                    <div className="relative h-40 w-full overflow-hidden bg-muted">
-                      {ev.banner_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={ev.banner_url}
-                          alt={ev.title}
-                          className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="bg-encontro-aguas relative flex size-full items-center justify-center">
-                          <div
-                            aria-hidden="true"
-                            className="bg-marajoara-subtle absolute inset-0"
-                          />
-                          <CalendarDays className="relative z-10 size-10 text-amber-700/75 dark:text-amber-300/75" />
-                        </div>
-                      )}
-
-                      <div className="absolute top-2.5 left-2.5 flex flex-col items-center rounded-xl border border-border/80 bg-card/95 px-2.5 py-1 text-center shadow-sm backdrop-blur-xs">
-                        <span className="text-base leading-none font-extrabold text-primary">
-                          {day}
-                        </span>
-                        <span className="mt-0.5 text-[10px] font-bold text-muted-foreground">
-                          {monthShort}
-                        </span>
-                      </div>
-
-                      <Badge
-                        variant="secondary"
-                        className="absolute top-2.5 right-2.5 border border-border/80 bg-card/95 text-foreground backdrop-blur-xs"
-                      >
-                        <MapPin className="size-3 text-primary" />
-                        {ev.neighborhood}
-                      </Badge>
-                    </div>
-
-                    <CardContent className="space-y-2.5 pt-4 pb-2">
-                      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
-                        <Clock className="size-3.5 shrink-0" />
-                        <span className="capitalize">
-                          {formatDateTimeManaus(ev.event_date)}
-                        </span>
-                      </p>
-
-                      <h3 className="line-clamp-2 text-base font-bold leading-snug text-foreground group-hover:text-primary">
-                        {ev.title}
-                      </h3>
-
-                      <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                        {ev.description}
-                      </p>
-
-                      <div className="rounded-lg border border-border/80 bg-muted/40 px-2.5 py-2 text-xs">
-                        <p className="truncate font-semibold text-foreground">
-                          {ev.venue_name}
-                        </p>
-                        <p className="truncate text-[11px] text-muted-foreground">
-                          {ev.address} • {ev.neighborhood}
-                        </p>
-                      </div>
-                    </CardContent>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 px-4 pt-2 pb-4">
-                    <Link
-                      href="/eventos"
-                      className={cn(
-                        buttonVariants({ variant: "outline", size: "sm" }),
-                        "flex-1 gap-1.5"
-                      )}
-                    >
-                      Ver no Mural
-                      <ArrowRight className="size-3.5" />
-                    </Link>
-                    {ev.external_link && (
-                      <a
-                        href={ev.external_link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Link externo de ${ev.title}`}
-                        className={cn(
-                          buttonVariants({ variant: "ghost", size: "icon-sm" }),
-                          "border border-border"
-                        )}
-                      >
-                        <ExternalLink className="size-3.5 text-amber-700 dark:text-amber-300" />
-                      </a>
-                    )}
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-        ) : (
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center justify-center py-10 text-center">
-              <CalendarDays className="mb-2 size-8 text-muted-foreground/60" />
-              <p className="text-sm font-semibold text-foreground">
-                Nenhum evento futuro cadastrado no momento
-              </p>
-              <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                Confira o mural ou divulgue encontrões de Board Games & RPG em
-                Manaus.
-              </p>
-              <Link
-                href="/eventos"
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" }),
-                  "mt-4 gap-1.5"
-                )}
-              >
-                <CalendarDays className="size-3.5" />
-                Abrir Mural de Eventos
-              </Link>
-            </CardContent>
-          </Card>
-        )}
-      </section>
-
-      {/* Seção 2 (Interativa): Mesas & Assentos vs Mapa de Manaus */}
+      {/* Seção 1 (Interativa): Mesas & Assentos vs Mapa de Manaus */}
       <HomeTablesSection tables={tables} mapMarkers={mapMarkers} />
 
-      {/* Seção 3 (Grid Portal 2 Colunas estilo Ludopedia) */}
-      <section className="grid gap-6 lg:grid-cols-12">
+      {/* Seção 2 (Grid Portal 2 Colunas compacto, estilo Ludopedia) */}
+      <section className="grid gap-5 lg:grid-cols-12 lg:items-start">
         {/* Coluna Principal (Esquerda ~2/3) */}
-        <div className="space-y-8 lg:col-span-8">
+        <div className="space-y-6 lg:col-span-8">
           {/* Bloco A: Últimos Itens do Bazar Manauara */}
           <div className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-2">
@@ -1018,7 +767,7 @@ export default async function DashboardHomePage() {
         </div>
 
         {/* Coluna Lateral (Direita ~1/3) */}
-        <aside className="space-y-6 lg:col-span-4">
+        <aside className="space-y-5 lg:sticky lg:top-28 lg:col-span-4">
           <HomeRankingCard
             monthlyTop5={monthlyTop5}
             annualTop5={annualTop5}

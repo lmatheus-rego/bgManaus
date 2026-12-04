@@ -458,7 +458,7 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
 
       {/* Campo rápido de busca e adição (somente dono do perfil) */}
       {isOwnProfile && (
-        <Card className="border-primary/20 bg-card">
+        <Card className="overflow-visible border-primary/20 bg-card">
           <CardContent className="space-y-3 pt-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2 text-sm font-semibold text-foreground">

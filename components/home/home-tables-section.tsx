@@ -79,13 +79,13 @@ export function HomeTablesSection({
   const [activeView, setActiveView] = useState<"mesas" | "mapa">("mesas");
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-foreground">
             Mesas Abertas em Manaus
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground sm:text-sm">
             Mesas de Board Games & RPG por bairro ou no mapa da cidade.
           </p>
         </div>
@@ -151,7 +151,7 @@ export function HomeTablesSection({
           showFilterBar
         />
       ) : tables.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
           {tables.map((item) => {
             const {
               table,

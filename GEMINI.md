@@ -36,15 +36,17 @@ bgManaus/
 │   │   ├── client.ts                # createClient() browser + isSupabaseConfigured()
 │   │   ├── server.ts                # createClient() server SSR + createAdminClient()
 │   │   └── profile.ts               # getCurrentUserAndProfile() (auto-heal) + getMyPrivateAddress()
+│   ├── email/
+│   │   └── notifications.ts         # Envio de notificações in-app + e-mail transacional via Resend API
 │   └── utils/
 │       └── image-optimizer.ts       # Otimização client-side para WebP (avatars 256px, fotos 1200px)
 ├── components/
 │   ├── ui/                          # shadcn/ui (Base UI)
 │   ├── auth/                        # GoogleAuthButton (OAuth Google para login e cadastro)
-│   ├── layout/                      # AppShell (Portal Ludopedia, apelido+avatar, ThemeToggle), BrandLogo, ThemeProvider, NavigationProgress, PlayerAvatar
-│   ├── map/                         # ManausMap (Leaflet dark + fallback OpenStreetMap iframe)
-│   ├── games/                       # GameSearchCombobox (auto-persistência + modal manual BG/RPG)
-│   ├── home/                        # HomeTablesSection (assentos + mapa) e HomeRankingCard (LABG)
+│   ├── layout/                      # AppShell (Portal Ludopedia, apelido+avatar, ThemeToggle, NotificationBell), BrandLogo, ThemeProvider, NavigationProgress, PlayerAvatar
+│   ├── map/                         # ManausMap (Leaflet claro/escuro + fallback OpenStreetMap iframe)
+│   ├── games/                       # GameSearchCombobox (Portal body + auto-persistência + modal manual BG/RPG)
+│   ├── home/                        # HomeHeroCarousel (criar/entrar em mesas + eventos), HomeTablesSection (assentos + mapa) e HomeRankingCard (LABG)
 │   ├── mesas/                       # Mesas (BG/RPG, jogo em aberto), TableSeatingDiagram e chat realtime
 │   ├── bazar/                       # Vitrine, modal anúncio (WebP), chat privado
 │   ├── ranking/                     # Ranking mensal/anual LABG, pódio, equipes, admin
@@ -54,8 +56,9 @@ bgManaus/
 ├── actions/
 │   ├── auth.ts                      # Login, cadastro e logout
 │   ├── games.ts                     # ensureGameInCatalogAction + cadastro manual BG/RPG
-│   ├── mesas.ts                     # Server Actions de mesas (jogo opcional, categoria RPG/BG) e chat
-│   ├── bazar.ts                     # Server Actions de bazar e mensagens privadas
+│   ├── mesas.ts                     # Server Actions de mesas (jogo opcional, categoria RPG/BG, notificações) e chat
+│   ├── bazar.ts                     # Server Actions de bazar, mensagens privadas e notificações
+│   ├── notifications.ts             # Marcar notificações como lidas
 │   ├── competicoes.ts               # Server Actions de equipes, competições LABG, ranking e eventos
 │   ├── lugares.ts                   # Server Actions de lugares (solicitação e moderação admin)
 │   └── perfil.ts                    # Server Actions de perfil completo (com apelido), endereço privado e ludoteca
@@ -85,7 +88,8 @@ bgManaus/
         ├── 0001_initial_schema.sql  # Schema inicial, views, RPC, RLS e Storage
         ├── 0002_evolution_schema.sql # Perfil completo, endereço privado, mesas flexíveis, venues e seed
         ├── 0003_mesa_aberta_rpg.sql # Categoria BG/RPG e decide_on_spot em game_tables + seed RPG
-        └── 0004_fix_grants_and_permissions.sql # GRANTs completos no schema public, backfill de profiles e consolidação idempotente
+        ├── 0004_fix_grants_and_permissions.sql # GRANTs completos no schema public, backfill de profiles e consolidação idempotente
+        └── 0005_notifications.sql   # Tabela notifications, RLS, Realtime e GRANTs
 ```
 
 ---

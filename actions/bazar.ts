@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { GAME_CONDITIONS } from "@/lib/constants/manaus";
+import { createUserNotification } from "@/lib/email/notifications";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult, Message, UserGame } from "@/types/database";
 
@@ -258,6 +259,47 @@ export async function sendPrivateMessageAction(
       error: error?.message ?? "Não foi possível enviar a mensagem.",
     };
   }
+
+  const { data: senderProfile } = await supabase
+    .from("profiles")
+    .select("username, full_name")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  let gameTitle: string | null = null;
+  if (parsed.data.userGameId) {
+    const { data: listingData } = await supabase
+      .from("user_games")
+      .select("game:games(title)")
+      .eq("id", parsed.data.userGameId)
+      .maybeSingle();
+    const gameJoin = listingData?.game as { title?: string } | null | undefined;
+    gameTitle = gameJoin?.title ?? null;
+  }
+
+  const senderName =
+    senderProfile?.full_name || senderProfile?.username || "Um jogador";
+  const preview =
+    parsed.data.content.length > 110
+      ? `${parsed.data.content.slice(0, 107)}...`
+      : parsed.data.content;
+  const targetLink = parsed.data.userGameId
+    ? `/mensagens?user=${user.id}&listing=${parsed.data.userGameId}`
+    : `/mensagens?user=${user.id}`;
+
+  await createUserNotification({
+    userId: parsed.data.recipientId,
+    type: "bazar_message",
+    title: gameTitle
+      ? `Nova mensagem sobre "${gameTitle}"`
+      : `Nova mensagem de ${senderName} no Bazar`,
+    body: `${senderName}: "${preview}"`,
+    link: targetLink,
+    emailSubject: gameTitle
+      ? `Mensagem no Bazar sobre ${gameTitle}`
+      : `Nova mensagem no Bazar de ${senderName}`,
+    emailCtaLabel: "Responder mensagem",
+  });
 
   revalidatePath("/mensagens");
 

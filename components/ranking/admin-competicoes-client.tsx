@@ -353,7 +353,7 @@ export function AdminCompeticoesClient({
         {/* Coluna Esquerda: Criar Etapa + Lista de Etapas */}
         <div className="space-y-6 lg:col-span-5">
           {/* Form Criar Etapa */}
-          <Card>
+          <Card className="overflow-visible">
             <CardHeader className="border-b">
               <CardTitle className="flex items-center gap-2 text-base">
                 <CalendarPlus className="size-4 text-primary" />

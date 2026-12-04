@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import {
   Clock,
@@ -39,6 +40,12 @@ interface GameSearchComboboxProps {
   className?: string;
 }
 
+interface DropdownCoords {
+  top: number;
+  left: number;
+  width: number;
+}
+
 export function GameSearchCombobox({
   onSelect,
   placeholder = "Buscar board game ou RPG (ex.: Catan, D&D, Tormenta20)...",
@@ -53,7 +60,11 @@ export function GameSearchCombobox({
   const [isOpen, setIsOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
+  const [coords, setCoords] = useState<DropdownCoords | null>(null);
+
   const containerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Estado do modal manual
   const [manualTitle, setManualTitle] = useState("");
@@ -67,11 +78,37 @@ export function GameSearchCombobox({
   const [isSavingManual, startSavingManual] = useTransition();
 
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const updateDropdownPosition = useCallback(() => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    setCoords({
+      top: rect.bottom + 6,
+      left: rect.left,
+      width: rect.width,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    updateDropdownPosition();
+
+    window.addEventListener("scroll", updateDropdownPosition, true);
+    window.addEventListener("resize", updateDropdownPosition);
+    return () => {
+      window.removeEventListener("scroll", updateDropdownPosition, true);
+      window.removeEventListener("resize", updateDropdownPosition);
+    };
+  }, [isOpen, updateDropdownPosition]);
+
+  useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
+      const target = event.target as Node;
+      const insideContainer = containerRef.current?.contains(target) ?? false;
+      const insideDropdown = dropdownRef.current?.contains(target) ?? false;
+      if (!insideContainer && !insideDropdown) {
         setIsOpen(false);
       }
     }
@@ -198,6 +235,134 @@ export function GameSearchCombobox({
     });
   }
 
+  const dropdownContent =
+    isOpen && mounted && coords
+      ? createPortal(
+          <div
+            ref={dropdownRef}
+            style={{
+              position: "fixed",
+              top: coords.top,
+              left: coords.left,
+              width: coords.width,
+            }}
+            className="z-[100] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl"
+          >
+            <div className="border-b border-border/70 bg-muted/40 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+              {query.trim().length < 2
+                ? "Sugestões populares (Board Games & RPG)"
+                : `Resultados para "${query.trim()}"`}
+            </div>
+            <div className="max-h-72 overflow-y-auto p-1.5">
+              {isLoading && results.length === 0 ? (
+                <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin text-primary" />
+                  Buscando jogos...
+                </div>
+              ) : hasError ? (
+                <div className="py-5 text-center text-sm text-muted-foreground">
+                  Erro temporário na busca. Cadastre manualmente abaixo.
+                </div>
+              ) : results.length > 0 ? (
+                <ul className="space-y-1">
+                  {results.map((game) => {
+                    const alreadySelected = selectedGameIds.includes(game.id);
+                    const isResolvingThis = resolvingId === game.id;
+                    return (
+                      <li key={game.id}>
+                        <button
+                          type="button"
+                          disabled={alreadySelected || Boolean(resolvingId)}
+                          onClick={() => void handleSelectGame(game)}
+                          className={cn(
+                            "flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors",
+                            alreadySelected
+                              ? "cursor-not-allowed opacity-50"
+                              : "hover:bg-muted"
+                          )}
+                        >
+                          <div className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+                            {isResolvingThis ? (
+                              <Loader2 className="size-4 animate-spin text-primary" />
+                            ) : game.cover_url ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={game.cover_url}
+                                alt={game.title}
+                                className="size-full object-cover"
+                              />
+                            ) : (
+                              <Dice5 className="size-5 text-primary/75" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <p className="truncate text-sm font-semibold text-foreground">
+                                {game.title}
+                              </p>
+                              {alreadySelected && (
+                                <Badge variant="secondary" className="text-[10px]">
+                                  Selecionado
+                                </Badge>
+                              )}
+                            </div>
+                            {game.original_title &&
+                              game.original_title !== game.title && (
+                                <p className="truncate text-xs text-muted-foreground">
+                                  {game.original_title}
+                                </p>
+                              )}
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2.5 text-[11px] text-muted-foreground">
+                              {(game.min_players || game.max_players) && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Users className="size-3 text-primary" />
+                                  {game.min_players ?? "?"}–
+                                  {game.max_players ?? "?"} jog.
+                                </span>
+                              )}
+                              {game.playtime_minutes && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Clock className="size-3 text-amber-600 dark:text-amber-400" />
+                                  {game.playtime_minutes} min
+                                </span>
+                              )}
+                              {game.weight && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Scale className="size-3" />
+                                  Peso {Number(game.weight).toFixed(1)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="py-5 text-center text-sm text-muted-foreground">
+                  Nenhum título encontrado para &ldquo;{query.trim()}&rdquo;.
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-border bg-muted/50 p-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start gap-2 text-primary hover:text-primary"
+                onClick={openManualModal}
+              >
+                <PlusCircle className="size-4" />
+                Não encontrou? Cadastrar jogo ou RPG manualmente
+              </Button>
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
     <div ref={containerRef} className={cn("relative w-full", className)}>
       <div className="relative">
@@ -206,9 +371,13 @@ export function GameSearchCombobox({
           type="text"
           value={query}
           disabled={disabled}
-          onFocus={() => setIsOpen(true)}
+          onFocus={() => {
+            updateDropdownPosition();
+            setIsOpen(true);
+          }}
           onChange={(e) => {
             setQuery(e.target.value);
+            updateDropdownPosition();
             setIsOpen(true);
           }}
           placeholder={placeholder}
@@ -219,120 +388,7 @@ export function GameSearchCombobox({
         )}
       </div>
 
-      {isOpen && (
-        <div className="absolute z-50 mt-1.5 w-full overflow-hidden rounded-xl border border-border bg-popover shadow-xl">
-          <div className="border-b border-border/70 bg-muted/40 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
-            {query.trim().length < 2
-              ? "Sugestões populares (Board Games & RPG)"
-              : `Resultados para "${query.trim()}"`}
-          </div>
-          <div className="max-h-80 overflow-y-auto p-1.5">
-            {isLoading && results.length === 0 ? (
-              <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin text-primary" />
-                Buscando jogos...
-              </div>
-            ) : hasError ? (
-              <div className="py-5 text-center text-sm text-muted-foreground">
-                Erro temporário na busca. Cadastre manualmente abaixo.
-              </div>
-            ) : results.length > 0 ? (
-              <ul className="space-y-1">
-                {results.map((game) => {
-                  const alreadySelected = selectedGameIds.includes(game.id);
-                  const isResolvingThis = resolvingId === game.id;
-                  return (
-                    <li key={game.id}>
-                      <button
-                        type="button"
-                        disabled={alreadySelected || Boolean(resolvingId)}
-                        onClick={() => void handleSelectGame(game)}
-                        className={cn(
-                          "flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors",
-                          alreadySelected
-                            ? "cursor-not-allowed opacity-50"
-                            : "hover:bg-muted"
-                        )}
-                      >
-                        <div className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
-                          {isResolvingThis ? (
-                            <Loader2 className="size-4 animate-spin text-primary" />
-                          ) : game.cover_url ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={game.cover_url}
-                              alt={game.title}
-                              className="size-full object-cover"
-                            />
-                          ) : (
-                            <Dice5 className="size-5 text-primary/75" />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <p className="truncate text-sm font-semibold text-foreground">
-                              {game.title}
-                            </p>
-                            {alreadySelected && (
-                              <Badge variant="secondary" className="text-[10px]">
-                                Selecionado
-                              </Badge>
-                            )}
-                          </div>
-                          {game.original_title &&
-                            game.original_title !== game.title && (
-                              <p className="truncate text-xs text-muted-foreground">
-                                {game.original_title}
-                              </p>
-                            )}
-                          <div className="mt-0.5 flex flex-wrap items-center gap-2.5 text-[11px] text-muted-foreground">
-                            {(game.min_players || game.max_players) && (
-                              <span className="inline-flex items-center gap-1">
-                                <Users className="size-3 text-primary" />
-                                {game.min_players ?? "?"}–
-                                {game.max_players ?? "?"} jog.
-                              </span>
-                            )}
-                            {game.playtime_minutes && (
-                              <span className="inline-flex items-center gap-1">
-                                <Clock className="size-3 text-amber-400" />
-                                {game.playtime_minutes} min
-                              </span>
-                            )}
-                            {game.weight && (
-                              <span className="inline-flex items-center gap-1">
-                                <Scale className="size-3" />
-                                Peso {Number(game.weight).toFixed(1)}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <div className="py-5 text-center text-sm text-muted-foreground">
-                Nenhum título encontrado para &ldquo;{query.trim()}&rdquo;.
-              </div>
-            )}
-          </div>
-
-          <div className="border-t border-border bg-muted/50 p-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="w-full justify-start gap-2 text-primary hover:text-primary"
-              onClick={openManualModal}
-            >
-              <PlusCircle className="size-4" />
-              Não encontrou? Cadastrar jogo ou RPG manualmente
-            </Button>
-          </div>
-        </div>
-      )}
+      {dropdownContent}
 
       {/* Modal de Cadastro Manual */}
       <Dialog open={manualOpen} onOpenChange={setManualOpen}>
