@@ -113,12 +113,12 @@ const STATUS_OPTIONS: Array<{
   {
     value: "active",
     label: "Em andamento",
-    badgeClass: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+    badgeClass: "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
   },
   {
     value: "finished",
     label: "Finalizada",
-    badgeClass: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+    badgeClass: "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300",
   },
 ];
 
@@ -326,7 +326,7 @@ export function AdminCompeticoesClient({
       {/* Cabeçalho */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl border border-amber-500/35 bg-amber-500/15 text-amber-300">
+          <div className="flex size-10 items-center justify-center rounded-xl border border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300">
             <ShieldCheck className="size-5" />
           </div>
           <div>

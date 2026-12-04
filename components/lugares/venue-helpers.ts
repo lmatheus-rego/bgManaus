@@ -7,17 +7,17 @@ export const VENUE_SERVICE_BADGES: Record<
   venda: {
     shortLabel: "Venda",
     label: "Venda de Jogos",
-    className: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+    className: "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
   },
   aluguel: {
     shortLabel: "Aluguel",
     label: "Aluguel de Jogos",
-    className: "border-sky-500/35 bg-sky-500/15 text-sky-300",
+    className: "border-sky-500/35 bg-sky-500/15 text-sky-700 dark:text-sky-300",
   },
   jogatina: {
     shortLabel: "Espaço para Jogar",
     label: "Espaço para Jogar / Luderia",
-    className: "border-amber-500/35 bg-amber-500/15 text-amber-300",
+    className: "border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300",
   },
   rpg: {
     shortLabel: "RPG",

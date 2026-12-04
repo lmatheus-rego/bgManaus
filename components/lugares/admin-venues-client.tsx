@@ -64,11 +64,11 @@ const STATUS_META: Record<
 > = {
   pending: {
     label: "Pendente",
-    badgeClass: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+    badgeClass: "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300",
   },
   approved: {
     label: "Aprovado",
-    badgeClass: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+    badgeClass: "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
   },
   rejected: {
     label: "Rejeitado",
@@ -174,7 +174,7 @@ export function AdminVenuesClient({
                 </div>
               ) : (
                 <div className="bg-encontro-aguas flex aspect-[16/10] items-center justify-center rounded-lg border border-border">
-                  <Store className="size-8 text-sky-300/80" />
+                  <Store className="size-8 text-sky-700/80 dark:text-sky-300/80" />
                 </div>
               )}
             </div>
@@ -254,7 +254,7 @@ export function AdminVenuesClient({
                       rel="noopener noreferrer"
                       className={cn(
                         buttonVariants({ variant: "outline", size: "xs" }),
-                        "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                        "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                       )}
                     >
                       <MessageCircle className="size-3" />
@@ -282,7 +282,7 @@ export function AdminVenuesClient({
                       rel="noopener noreferrer"
                       className={cn(
                         buttonVariants({ variant: "outline", size: "xs" }),
-                        "border-sky-500/35 bg-sky-500/10 text-sky-300"
+                        "border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300"
                       )}
                     >
                       <Globe className="size-3" />
@@ -317,7 +317,7 @@ export function AdminVenuesClient({
                       variant="outline"
                       disabled={isBusy}
                       onClick={() => handleReview(venue.id, "rejected")}
-                      className="border-amber-500/40 text-amber-300 hover:bg-amber-500/15"
+                      className="border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15"
                     >
                       {reviewingId === venue.id ? (
                         <Loader2 className="size-3.5 animate-spin" />
@@ -379,7 +379,7 @@ export function AdminVenuesClient({
       {/* Cabeçalho */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl border border-amber-500/35 bg-amber-500/15 text-amber-300">
+          <div className="flex size-10 items-center justify-center rounded-xl border border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300">
             <ShieldCheck className="size-5" />
           </div>
           <div>
@@ -412,20 +412,20 @@ export function AdminVenuesClient({
       <div className="grid gap-3 sm:grid-cols-3">
         <Card className="border-amber-500/30 bg-amber-500/10">
           <CardHeader className="pb-2">
-            <CardDescription className="text-amber-200/80">
+            <CardDescription className="text-amber-800/80 dark:text-amber-200/80">
               Aguardando Moderação
             </CardDescription>
-            <CardTitle className="text-2xl text-amber-300">
+            <CardTitle className="text-2xl text-amber-700 dark:text-amber-300">
               {pendingVenues.length}
             </CardTitle>
           </CardHeader>
         </Card>
         <Card className="border-emerald-500/30 bg-emerald-500/10">
           <CardHeader className="pb-2">
-            <CardDescription className="text-emerald-200/80">
+            <CardDescription className="text-emerald-800/80 dark:text-emerald-200/80">
               Publicados na Vitrine
             </CardDescription>
-            <CardTitle className="text-2xl text-emerald-300">
+            <CardTitle className="text-2xl text-emerald-700 dark:text-emerald-300">
               {approvedVenues.length}
             </CardTitle>
           </CardHeader>

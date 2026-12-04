@@ -8,13 +8,10 @@ Portal web da comunidade de **Board Games e RPG de Manaus/AM** em parceria com a
 
 - **Marca:** **Mesa Aberta Manaus** (Board Games & RPG • Manaus/AM).
 - **Idioma obrigatório:** 100% da interface do usuário, labels, placeholders, toasts, mensagens de erro e validações devem estar em **Português do Brasil (PT-BR)**.
-- **Paleta Temática Escura Regional (Rio Negro, Floresta Amazônica & Ouro Solimões):**
-  - Fundo principal: `#0B1210` (`--background`)
-  - Cards: `#121C19` (`--card`)
-  - Popovers: `#16231F` (`--popover`)
-  - Primária (Floresta Esmeralda): `#10B981` (`--primary`)
-  - Destaque (Ouro Amazônico): `#F59E0B` (`--accent-foreground` / badges LABG)
-  - Bordas: `#233630` (`--border`)
+- **Paleta Temática Regional (Claro Padrão + Modo Escuro alternável, alinhada à logo oficial):**
+  - **Modo Claro (padrão):** Fundo pergaminho `#FAF7F0`, cards `#FFFFFF`, bordas madeira `#E4D9C5`, primária Verde Folha `#1F6E3D`, destaque Âmbar/Ouro `#D97706`.
+  - **Modo Escuro (toggle):** Fundo carvão-floresta `#141715`, cards `#1C221E`, bordas `#2E3A32`, primária `#2FB35D`, destaque `#F59E0B`.
+  - Logo oficial: `public/logo-mesa-aberta.png` e favicon `app/icon.png`.
   - Classes utilitárias regionais: `.bg-marajoara-subtle`, `.bg-encontro-aguas`, `.animate-page-enter`.
 - **Bairros de Manaus:** Sempre importe `MANAUS_NEIGHBORHOODS`, `MANAUS_ZONES_AND_NEIGHBORHOODS`, `normalizeNeighborhood` e `getNeighborhoodCoords` de `@/lib/constants/manaus` (63 bairros oficiais agrupados em 6 zonas + aliases de compatibilidade). Nunca duplique a lista de bairros.
 
@@ -44,7 +41,7 @@ bgManaus/
 ├── components/
 │   ├── ui/                          # shadcn/ui (Base UI)
 │   ├── auth/                        # GoogleAuthButton (OAuth Google para login e cadastro)
-│   ├── layout/                      # AppShell (Portal Ludopedia, apelido+avatar), BrandLogo, NavigationProgress, PlayerAvatar
+│   ├── layout/                      # AppShell (Portal Ludopedia, apelido+avatar, ThemeToggle), BrandLogo, ThemeProvider, NavigationProgress, PlayerAvatar
 │   ├── map/                         # ManausMap (Leaflet dark + fallback OpenStreetMap iframe)
 │   ├── games/                       # GameSearchCombobox (auto-persistência + modal manual BG/RPG)
 │   ├── home/                        # HomeTablesSection (assentos + mapa) e HomeRankingCard (LABG)
@@ -64,8 +61,8 @@ bgManaus/
 │   └── perfil.ts                    # Server Actions de perfil completo (com apelido), endereço privado e ludoteca
 ├── app/
 │   ├── globals.css
-│   ├── icon.svg                     # Favicon SVG Mesa Aberta Manaus
-│   ├── layout.tsx                   # RootLayout PT-BR + NavigationProgress + Toaster (dark)
+│   ├── icon.png                     # Favicon PNG oficial Mesa Aberta Manaus
+│   ├── layout.tsx                   # RootLayout PT-BR + ThemeProvider (claro padrão) + NavigationProgress + Toaster
 │   ├── auth/callback/route.ts       # OAuth / PKCE callback com auto-heal de perfil
 │   ├── api/games/search/route.ts    # Cache local + catálogo embutido + Ludopedia + api.theboardgamedb.com/v1/search
 │   ├── (auth)/                      # /login, /cadastro (Email + Google)
@@ -87,7 +84,8 @@ bgManaus/
     └── migrations/
         ├── 0001_initial_schema.sql  # Schema inicial, views, RPC, RLS e Storage
         ├── 0002_evolution_schema.sql # Perfil completo, endereço privado, mesas flexíveis, venues e seed
-        └── 0003_mesa_aberta_rpg.sql # Categoria BG/RPG e decide_on_spot em game_tables + seed RPG
+        ├── 0003_mesa_aberta_rpg.sql # Categoria BG/RPG e decide_on_spot em game_tables + seed RPG
+        └── 0004_fix_grants_and_permissions.sql # GRANTs completos no schema public, backfill de profiles e consolidação idempotente
 ```
 
 ---

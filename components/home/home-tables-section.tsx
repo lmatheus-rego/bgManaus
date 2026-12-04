@@ -50,9 +50,9 @@ function formatDateTimeManaus(isoDate: string): string {
 function getStatusBadgeClass(status: TableStatus): string {
   switch (status) {
     case "open":
-      return "border-emerald-500/40 bg-emerald-500/15 text-emerald-300";
+      return "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
     case "full":
-      return "border-amber-500/40 bg-amber-500/15 text-amber-300";
+      return "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300";
     case "cancelled":
       return "border-destructive/40 bg-destructive/15 text-destructive";
     case "finished":
@@ -65,10 +65,10 @@ function getCategoryBadgeClass(category: TableCategory): string {
     case "rpg":
       return "border-violet-500/40 bg-violet-500/15 text-violet-300";
     case "both":
-      return "border-amber-500/40 bg-amber-500/15 text-amber-300";
+      return "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300";
     case "boardgame":
     default:
-      return "border-emerald-500/35 bg-emerald-500/10 text-emerald-300";
+      return "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
   }
 }
 
@@ -117,7 +117,7 @@ export function HomeTablesSection({
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm",
                 activeView === "mapa"
-                  ? "bg-sky-500/20 text-sky-300 shadow-xs"
+                  ? "bg-sky-500/20 text-sky-700 dark:text-sky-300 shadow-xs"
                   : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
               )}
             >
@@ -242,7 +242,7 @@ export function HomeTablesSection({
                           </span>
                         </p>
                         {hasPublicAddress && (
-                          <p className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-200">
+                          <p className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-200">
                             Local público: {table.public_address}
                           </p>
                         )}
@@ -272,7 +272,7 @@ export function HomeTablesSection({
                         <div className="flex flex-wrap gap-1">
                           <Badge
                             variant="outline"
-                            className="gap-1 border-amber-500/35 bg-amber-500/10 text-[11px] font-medium text-amber-200"
+                            className="gap-1 border-amber-500/35 bg-amber-500/10 text-[11px] font-medium text-amber-800 dark:text-amber-200"
                           >
                             <Dices className="size-3" />
                             Jogo a decidir na hora

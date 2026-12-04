@@ -91,9 +91,9 @@ function formatTableDate(isoDate: string): string {
 function getStatusBadgeClass(status: TableStatus): string {
   switch (status) {
     case "open":
-      return "border-emerald-500/35 bg-emerald-500/15 text-emerald-300";
+      return "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
     case "full":
-      return "border-amber-500/35 bg-amber-500/15 text-amber-300";
+      return "border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300";
     case "cancelled":
       return "border-destructive/40 bg-destructive/15 text-red-300";
     case "finished":
@@ -104,23 +104,23 @@ function getStatusBadgeClass(status: TableStatus): string {
 function getDifficultyBadgeClass(difficulty: TableDifficulty): string {
   switch (difficulty) {
     case "light":
-      return "border-sky-500/35 bg-sky-500/15 text-sky-300";
+      return "border-sky-500/35 bg-sky-500/15 text-sky-700 dark:text-sky-300";
     case "medium":
-      return "border-amber-500/35 bg-amber-500/15 text-amber-200";
+      return "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-200";
     case "heavy":
-      return "border-rose-500/35 bg-rose-500/15 text-rose-300";
+      return "border-rose-500/35 bg-rose-500/15 text-rose-700 dark:text-rose-300";
   }
 }
 
 function getCategoryBadgeClass(category: TableCategory): string {
   switch (category) {
     case "rpg":
-      return "border-purple-500/40 bg-purple-500/15 text-purple-300";
+      return "border-purple-500/40 bg-purple-500/15 text-purple-700 dark:text-purple-300";
     case "both":
-      return "border-amber-500/40 bg-amber-500/15 text-amber-200";
+      return "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200";
     case "boardgame":
     default:
-      return "border-emerald-500/35 bg-emerald-500/10 text-emerald-300";
+      return "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
   }
 }
 
@@ -375,7 +375,7 @@ export function MesasView({ tables }: MesasViewProps) {
                         <div>
                           <Badge
                             variant="outline"
-                            className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-200"
+                            className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
                           >
                             <Sparkles className="size-3 text-amber-400" />
                             Jogo a decidir na hora
@@ -394,7 +394,7 @@ export function MesasView({ tables }: MesasViewProps) {
 
                         {table.address_visibility === "public" &&
                         table.public_address ? (
-                          <div className="flex items-start gap-2 text-xs text-emerald-300">
+                          <div className="flex items-start gap-2 text-xs text-emerald-700 dark:text-emerald-300">
                             <Globe className="mt-0.5 size-3.5 shrink-0" />
                             <span className="line-clamp-1">
                               {table.public_address}

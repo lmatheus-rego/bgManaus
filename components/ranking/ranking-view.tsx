@@ -79,11 +79,11 @@ const COMPETITION_STATUS_META: Record<
   },
   active: {
     label: "Em andamento",
-    className: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+    className: "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
   },
   finished: {
     label: "Finalizada",
-    className: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+    className: "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300",
   },
 };
 
@@ -393,7 +393,7 @@ export function RankingView({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-start gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-amber-500/35 bg-amber-500/15 text-amber-300">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300">
               <Trophy className="size-5" />
             </div>
             <div>
@@ -403,7 +403,7 @@ export function RankingView({
                 </h1>
                 <Badge
                   variant="outline"
-                  className="border-amber-500/40 bg-amber-500/15 text-[11px] font-semibold text-amber-300"
+                  className="border-amber-500/40 bg-amber-500/15 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
                 >
                   Liga Amazonense de Board Game
                 </Badge>
@@ -518,11 +518,11 @@ export function RankingView({
       {/* Banner explicativo da Temporada Anual */}
       {periodMode === "annual" && (
         <div className="flex flex-col gap-3 rounded-xl border border-amber-500/40 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-emerald-500/15 p-4 sm:flex-row sm:items-center">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-amber-500/40 bg-amber-500/20 text-amber-300 shadow-xs">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-amber-500/40 bg-amber-500/20 text-amber-700 dark:text-amber-300 shadow-xs">
             <Crown className="size-6" />
           </div>
           <div className="space-y-0.5">
-            <h2 className="text-sm font-bold text-amber-200 sm:text-base">
+            <h2 className="text-sm font-bold text-amber-800 dark:text-amber-200 sm:text-base">
               Temporada {selectedYear} LABG — Premiação de Fim de Ano
             </h2>
             <p className="text-xs leading-relaxed text-amber-100/80 sm:text-sm">
@@ -669,7 +669,7 @@ export function RankingView({
                                 {row.wins > 0 ? (
                                   <Badge
                                     variant="outline"
-                                    className="border-amber-500/40 bg-amber-500/15 text-amber-300"
+                                    className="border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
                                   >
                                     {row.wins}
                                   </Badge>
@@ -833,7 +833,7 @@ export function RankingView({
                                 {row.wins > 0 ? (
                                   <Badge
                                     variant="outline"
-                                    className="border-amber-500/40 bg-amber-500/15 text-amber-300"
+                                    className="border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
                                   >
                                     {row.wins}
                                   </Badge>

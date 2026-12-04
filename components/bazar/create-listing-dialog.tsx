@@ -402,7 +402,7 @@ export function CreateListingDialog({
                 </div>
               </div>
             ) : (
-              <div className="flex items-center rounded-lg border border-dashed border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs text-amber-300">
+              <div className="flex items-center rounded-lg border border-dashed border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
                 Anúncio exclusivo para troca entre jogadores (sem valor em R$).
               </div>
             )}

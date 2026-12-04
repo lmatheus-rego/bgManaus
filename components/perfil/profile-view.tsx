@@ -49,11 +49,11 @@ const ROLE_BADGE_MAP: Record<
 > = {
   organizer: {
     label: "Organizador LABG",
-    className: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+    className: "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
   },
   admin: {
     label: "Administrador",
-    className: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+    className: "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300",
   },
 };
 
@@ -99,10 +99,10 @@ export function ProfileView({
       {isProfileIncomplete && (
         <div className="flex flex-col justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3.5 sm:flex-row sm:items-center">
           <div className="space-y-0.5">
-            <p className="text-sm font-semibold text-amber-200">
+            <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">
               Complete seu perfil no Mesa Aberta Manaus!
             </p>
-            <p className="text-xs text-amber-200/80">
+            <p className="text-xs text-amber-800/80 dark:text-amber-200/80">
               Preencha seus dados abaixo (avatar, apelido, história com jogos &
               RPG, disponibilidade e endereço privado para mesas).
             </p>
@@ -157,7 +157,7 @@ export function ProfileView({
                       {neighborhoodLabel} • Manaus/AM
                     </span>
                     {profile.hobby_time && (
-                      <span className="inline-flex items-center gap-1 text-amber-300/90">
+                      <span className="inline-flex items-center gap-1 text-amber-700/90 dark:text-amber-300/90">
                         <Hourglass className="size-3.5" />
                         {profile.hobby_time}
                       </span>
@@ -199,7 +199,7 @@ export function ProfileView({
 
               {profile.boardgame_story ? (
                 <div className="rounded-xl border border-border bg-muted/30 p-3.5">
-                  <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-amber-300 uppercase">
+                  <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-amber-700 dark:text-amber-300 uppercase">
                     <BookOpen className="size-3.5" />
                     História com Board Games & RPG
                   </div>
@@ -252,7 +252,7 @@ export function ProfileView({
                       <Badge
                         key={day}
                         variant="outline"
-                        className="border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                        className="border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                       >
                         {day}
                       </Badge>
@@ -261,7 +261,7 @@ export function ProfileView({
                       <Badge
                         key={period}
                         variant="outline"
-                        className="border-amber-500/35 bg-amber-500/10 text-amber-300"
+                        className="border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300"
                       >
                         {period}
                       </Badge>
@@ -293,7 +293,7 @@ export function ProfileView({
                       <Badge
                         key={style}
                         variant="outline"
-                        className="border-amber-500/35 bg-amber-500/15 font-normal text-amber-200"
+                        className="border-amber-500/35 bg-amber-500/15 font-normal text-amber-800 dark:text-amber-200"
                       >
                         {style}
                       </Badge>
@@ -391,7 +391,7 @@ export function ProfileView({
               </CardTitle>
               <Badge
                 variant="outline"
-                className="border-amber-500/40 bg-amber-500/15 text-amber-200"
+                className="border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200"
               >
                 Temporada
               </Badge>
@@ -484,7 +484,7 @@ export function ProfileView({
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <div className="flex size-8 items-center justify-center rounded-lg border border-rose-500/35 bg-rose-500/15 text-rose-300">
+            <div className="flex size-8 items-center justify-center rounded-lg border border-rose-500/35 bg-rose-500/15 text-rose-700 dark:text-rose-300">
               <Heart className="size-4 fill-current" />
             </div>
             <div>
@@ -519,7 +519,7 @@ export function ProfileView({
                           className="size-full object-cover"
                         />
                       ) : (
-                        <Dice5 className="size-6 text-rose-300" />
+                        <Dice5 className="size-6 text-rose-700 dark:text-rose-300" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">

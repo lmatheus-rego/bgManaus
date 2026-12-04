@@ -46,7 +46,7 @@ export function HomeRankingCard({
           <div className="space-y-1">
             <Badge
               variant="outline"
-              className="border-amber-500/40 bg-amber-500/15 text-[10px] font-bold tracking-wide text-amber-300 uppercase"
+              className="border-amber-500/40 bg-amber-500/15 text-[10px] font-bold tracking-wide text-amber-700 dark:text-amber-300 uppercase"
             >
               LABG • Liga Amazonense
             </Badge>
@@ -139,7 +139,7 @@ export function HomeRankingCard({
                 <p
                   className={cn(
                     "text-xs font-extrabold",
-                    period === "annual" ? "text-amber-300" : "text-primary"
+                    period === "annual" ? "text-amber-700 dark:text-amber-300" : "text-primary"
                   )}
                 >
                   {player.totalPoints} pts

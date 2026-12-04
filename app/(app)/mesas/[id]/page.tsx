@@ -80,12 +80,12 @@ const CATEGORY_SHORT_LABELS: Record<TableCategory, string> = {
 function getCategoryBadgeClass(category: TableCategory): string {
   switch (category) {
     case "rpg":
-      return "border-purple-500/40 bg-purple-500/15 text-purple-300";
+      return "border-purple-500/40 bg-purple-500/15 text-purple-700 dark:text-purple-300";
     case "both":
-      return "border-amber-500/40 bg-amber-500/15 text-amber-200";
+      return "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200";
     case "boardgame":
     default:
-      return "border-emerald-500/35 bg-emerald-500/10 text-emerald-300";
+      return "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
   }
 }
 
@@ -113,9 +113,9 @@ function formatFullDateTime(isoDate: string): string {
 function getStatusBadgeClass(status: TableStatus): string {
   switch (status) {
     case "open":
-      return "border-emerald-500/35 bg-emerald-500/15 text-emerald-300";
+      return "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
     case "full":
-      return "border-amber-500/35 bg-amber-500/15 text-amber-300";
+      return "border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300";
     case "cancelled":
       return "border-destructive/40 bg-destructive/15 text-red-300";
     case "finished":
@@ -126,11 +126,11 @@ function getStatusBadgeClass(status: TableStatus): string {
 function getDifficultyBadgeClass(difficulty: TableDifficulty): string {
   switch (difficulty) {
     case "light":
-      return "border-sky-500/35 bg-sky-500/15 text-sky-300";
+      return "border-sky-500/35 bg-sky-500/15 text-sky-700 dark:text-sky-300";
     case "medium":
-      return "border-amber-500/35 bg-amber-500/15 text-amber-200";
+      return "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-200";
     case "heavy":
-      return "border-rose-500/35 bg-rose-500/15 text-rose-300";
+      return "border-rose-500/35 bg-rose-500/15 text-rose-700 dark:text-rose-300";
   }
 }
 
@@ -520,7 +520,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                       <p className="text-[11px] font-medium text-muted-foreground uppercase">
                         Confirmados
                       </p>
-                      <p className="mt-0.5 text-lg font-bold text-emerald-300">
+                      <p className="mt-0.5 text-lg font-bold text-emerald-700 dark:text-emerald-300">
                         {occupiedSeats}
                       </p>
                     </div>
@@ -540,7 +540,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                     </p>
                     <ul className="space-y-1 text-muted-foreground">
                       <li className="flex items-center justify-between gap-2">
-                        <span className="truncate text-amber-300">
+                        <span className="truncate text-amber-700 dark:text-amber-300">
                           • {hostDisplayName} (Anfitrião)
                         </span>
                         {hostProfile?.username && (
@@ -562,7 +562,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                             key={participant.id}
                             className="flex items-center justify-between gap-2"
                           >
-                            <span className="truncate text-emerald-300">
+                            <span className="truncate text-emerald-700 dark:text-emerald-300">
                               • {pName}
                             </span>
                             {participant.profile?.username && (
@@ -578,7 +578,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                       })}
                     </ul>
                     {pendingCount > 0 && table.status === "open" && (
-                      <p className="pt-1 text-[11px] text-amber-300/90">
+                      <p className="pt-1 text-[11px] text-amber-700/90 dark:text-amber-300/90">
                         + {pendingCount}{" "}
                         {pendingCount === 1
                           ? "solicitação aguardando aprovação"
@@ -604,7 +604,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Badge
                     variant="outline"
-                    className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-200"
+                    className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
                   >
                     <Sparkles className="size-3 text-amber-400" />
                     Jogo a decidir na hora
@@ -691,7 +691,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
 
               {addressVisibility === "public" ? (
                 <div className="space-y-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5">
-                  <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-emerald-300 uppercase">
+                  <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-emerald-700 dark:text-emerald-300 uppercase">
                     <Globe className="size-4" />
                     Endereço público
                   </div>
@@ -712,14 +712,14 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                 </div>
               ) : resolvedAddress ? (
                 <div className="space-y-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5">
-                  <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-emerald-300 uppercase">
+                  <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-emerald-700 dark:text-emerald-300 uppercase">
                     <LockOpen className="size-4" />
                     Endereço liberado
                   </div>
                   <p className="text-sm font-medium text-emerald-100">
                     {resolvedAddress}
                   </p>
-                  <p className="flex items-center gap-1.5 text-xs text-emerald-300/85">
+                  <p className="flex items-center gap-1.5 text-xs text-emerald-700/85 dark:text-emerald-300/85">
                     <ShieldCheck className="size-3.5 shrink-0" />
                     Visível apenas para anfitrião e confirmados.
                   </p>
@@ -727,7 +727,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
               ) : (
                 <div className="flex items-start gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5">
                   <Lock className="mt-0.5 size-4 shrink-0 text-amber-400" />
-                  <p className="text-xs leading-relaxed text-amber-200/90">
+                  <p className="text-xs leading-relaxed text-amber-800/90 dark:text-amber-200/90">
                     Endereço protegido. Liberado após sua vaga ser aprovada.
                   </p>
                 </div>
@@ -866,7 +866,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                         </div>
                         <Badge
                           variant="outline"
-                          className="border-emerald-500/35 bg-emerald-500/15 text-[10px] text-emerald-300"
+                          className="border-emerald-500/35 bg-emerald-500/15 text-[10px] text-emerald-700 dark:text-emerald-300"
                         >
                           Confirmado
                         </Badge>

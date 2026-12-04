@@ -486,7 +486,7 @@ export function ProfileEditForm({
       <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
         <Label
           htmlFor="edit-profile-private-address"
-          className="flex items-center gap-1.5 text-amber-200"
+          className="flex items-center gap-1.5 text-amber-800 dark:text-amber-200"
         >
           <Lock className="size-3.5 text-amber-400" />
           Endereço salvo para criação de mesas (Privado)
@@ -499,7 +499,7 @@ export function ProfileEditForm({
           onChange={(e) => setPrivateAddress(e.target.value)}
           disabled={isPending}
         />
-        <p className="text-[11px] text-amber-200/85">
+        <p className="text-[11px] text-amber-800/85 dark:text-amber-200/85">
           <strong>Privacidade garantida:</strong> este endereço{" "}
           <strong>nunca</strong> aparece no seu perfil público; ele serve apenas
           para preencher suas mesas mais rápido.

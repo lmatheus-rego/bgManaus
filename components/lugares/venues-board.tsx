@@ -159,7 +159,7 @@ export function VenuesBoard({
       {/* Cabeçalho */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-3">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-sky-500/30 bg-sky-500/15 text-sky-300">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-300">
             <Store className="size-5" />
           </div>
           <div>
@@ -202,7 +202,7 @@ export function VenuesBoard({
                 href="/admin/lugares"
                 className={cn(
                   buttonVariants({ variant: "outline" }),
-                  "gap-2 border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                  "gap-2 border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20"
                 )}
               >
                 <ShieldCheck className="size-4" />
@@ -274,7 +274,7 @@ export function VenuesBoard({
                 className={cn(
                   "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
                   viewMode === "map"
-                    ? "bg-sky-500/20 text-sky-300 shadow-xs"
+                    ? "bg-sky-500/20 text-sky-700 dark:text-sky-300 shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -432,7 +432,7 @@ export function VenuesBoard({
                   </div>
                 ) : (
                   <div className="bg-encontro-aguas relative flex aspect-[16/7] w-full items-center justify-between border-b border-border px-5">
-                    <div className="flex size-12 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/15 text-sky-300">
+                    <div className="flex size-12 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/15 text-sky-700 dark:text-sky-300">
                       <Store className="size-6" />
                     </div>
                     <Badge className="border border-border/80 bg-background/85 text-foreground backdrop-blur-sm">
@@ -496,7 +496,7 @@ export function VenuesBoard({
                         rel="noopener noreferrer"
                         className={cn(
                           buttonVariants({ variant: "outline", size: "xs" }),
-                          "border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                          "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
                         )}
                       >
                         <MessageCircle className="size-3.5" />
@@ -524,7 +524,7 @@ export function VenuesBoard({
                         rel="noopener noreferrer"
                         className={cn(
                           buttonVariants({ variant: "outline", size: "xs" }),
-                          "border-sky-500/35 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20"
+                          "border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
                         )}
                       >
                         <Globe className="size-3.5" />
@@ -570,7 +570,7 @@ export function VenuesBoard({
                   className={cn(
                     "w-fit shrink-0 text-[11px]",
                     req.status === "pending"
-                      ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                      ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
                       : "border-destructive/40 bg-destructive/15 text-destructive"
                   )}
                 >

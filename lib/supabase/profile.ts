@@ -20,13 +20,15 @@ function buildSafeUsername(user: User): string {
 
 /**
  * Obtém o usuário autenticado atual e seu registro em `public.profiles`.
- * Caso o usuário exista no `auth.users` mas ainda não possua linha em `profiles`
- * (ex.: criado antes da migration ou direto no painel), cria automaticamente
- * um perfil padrão ("auto-heal") para que o jogador e o header funcionem imediatamente.
+ * Caso o usuário exista no `auth.users` mas ainda não possua linha em `profiles`,
+ * tenta criar automaticamente ("auto-heal") via service_role e com fallback pelo
+ * client autenticado. Também informa `errorCode`/`errorMessage` caso haja bloqueio
+ * de permissão SQL (ex.: 42501 por falta de GRANT no Supabase).
  */
 export async function getCurrentUserAndProfile(): Promise<{
   user: User | null;
   profile: Profile | null;
+  errorMessage?: string | null;
 }> {
   const hasSupabaseEnv = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -34,7 +36,7 @@ export async function getCurrentUserAndProfile(): Promise<{
   );
 
   if (!hasSupabaseEnv) {
-    return { user: null, profile: null };
+    return { user: null, profile: null, errorMessage: null };
   }
 
   try {
@@ -44,21 +46,39 @@ export async function getCurrentUserAndProfile(): Promise<{
     } = await supabase.auth.getUser();
 
     if (!user) {
-      return { user: null, profile: null };
+      return { user: null, profile: null, errorMessage: null };
     }
 
-    const { data: existingProfile } = await supabase
+    const { data: existingProfile, error: selectError } = await supabase
       .from("profiles")
       .select("*")
       .eq("id", user.id)
       .maybeSingle();
 
     if (existingProfile) {
-      return { user, profile: existingProfile };
+      return { user, profile: existingProfile, errorMessage: null };
+    }
+
+    if (selectError) {
+      const adminClient = createAdminClient();
+      if (adminClient) {
+        const adminCheck = await adminClient
+          .from("profiles")
+          .select("*")
+          .eq("id", user.id)
+          .maybeSingle();
+        if (adminCheck.data) {
+          return { user, profile: adminCheck.data, errorMessage: null };
+        }
+      }
+      return {
+        user,
+        profile: null,
+        errorMessage: selectError.message,
+      };
     }
 
     // Auto-heal caso o perfil ainda não exista na tabela profiles
-    const writer = createAdminClient() ?? supabase;
     const baseUsername = buildSafeUsername(user);
     const fullName =
       typeof user.user_metadata?.full_name === "string" &&
@@ -71,8 +91,11 @@ export async function getCurrentUserAndProfile(): Promise<{
         ? user.user_metadata.neighborhood.trim()
         : "Outros";
 
-    const tryInsert = async (usernameCandidate: string) =>
-      writer
+    const tryWithClient = async (
+      client: typeof supabase,
+      usernameCandidate: string
+    ) =>
+      client
         .from("profiles")
         .upsert(
           {
@@ -86,17 +109,35 @@ export async function getCurrentUserAndProfile(): Promise<{
         .select("*")
         .maybeSingle();
 
-    let healed = await tryInsert(baseUsername);
+    const admin = createAdminClient();
+    let healed = admin
+      ? await tryWithClient(admin, baseUsername)
+      : await tryWithClient(supabase, baseUsername);
+
     if (healed.error || !healed.data) {
-      healed = await tryInsert(`${baseUsername}_${user.id.slice(0, 4)}`);
+      healed = admin
+        ? await tryWithClient(admin, `${baseUsername}_${user.id.slice(0, 4)}`)
+        : await tryWithClient(
+            supabase,
+            `${baseUsername}_${user.id.slice(0, 4)}`
+          );
+    }
+
+    // Caso o adminClient tenha falhado (ex.: 42501 para service_role), tenta pelo client autenticado
+    if ((healed.error || !healed.data) && admin) {
+      healed = await tryWithClient(
+        supabase,
+        `${baseUsername}_${user.id.slice(0, 4)}`
+      );
     }
 
     return {
       user,
       profile: healed.data ?? null,
+      errorMessage: healed.error?.message ?? null,
     };
   } catch {
-    return { user: null, profile: null };
+    return { user: null, profile: null, errorMessage: null };
   }
 }
 

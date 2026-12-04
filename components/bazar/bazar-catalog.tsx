@@ -495,7 +495,7 @@ export function BazarCatalog({ listings, currentUserId }: BazarCatalogProps) {
                       {listing.listing_type === "trade" ? (
                         <Badge
                           variant="outline"
-                          className="shrink-0 border-amber-500/40 bg-amber-500/15 font-semibold text-amber-300"
+                          className="shrink-0 border-amber-500/40 bg-amber-500/15 font-semibold text-amber-700 dark:text-amber-300"
                         >
                           Apenas Troca
                         </Badge>

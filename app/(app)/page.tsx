@@ -531,20 +531,28 @@ export default async function DashboardHomePage() {
           className="bg-marajoara-subtle pointer-events-none absolute inset-0 opacity-90"
         />
         <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-2xl space-y-2.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300">
-              <Sparkles className="size-3.5" />
-              Mesa Aberta Manaus • Board Games & RPG • Manaus/AM
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo-mesa-aberta.png"
+              alt="Mesa Aberta Manaus"
+              className="size-20 shrink-0 object-contain drop-shadow-lg sm:size-24"
+            />
+            <div className="max-w-xl space-y-2">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/20 px-3 py-1 text-xs font-semibold text-amber-200">
+                <Sparkles className="size-3.5" />
+                Mesa Aberta Manaus • Board Games &amp; RPG
+              </div>
+
+              <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                Mesas presenciais de Board Games &amp; RPG em Manaus.
+              </h1>
+
+              <p className="text-sm leading-relaxed text-emerald-100/90">
+                Encontre mesas abertas por bairro, acompanhe o ranking LABG,
+                negocie no Bazar e descubra luderias na cidade.
+              </p>
             </div>
-
-            <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-              Mesas presenciais de Board Games & RPG em Manaus.
-            </h1>
-
-            <p className="text-sm leading-relaxed text-emerald-100/85">
-              Encontre mesas abertas por bairro, acompanhe o ranking LABG,
-              negocie no Bazar e descubra luderias na cidade.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 lg:max-w-md lg:justify-end">
@@ -562,30 +570,30 @@ export default async function DashboardHomePage() {
               href="/mesas"
               className={cn(
                 buttonVariants({ variant: "outline", size: "default" }),
-                "gap-1.5 border-emerald-400/40 bg-emerald-950/60 text-emerald-100 hover:bg-emerald-900/70 hover:text-white"
+                "gap-1.5 border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
               )}
             >
-              <Compass className="size-4 text-primary" />
+              <Compass className="size-4 text-emerald-300" />
               Ver Mesas
             </Link>
             <Link
               href="/bazar"
               className={cn(
                 buttonVariants({ variant: "outline", size: "default" }),
-                "gap-1.5 border-border bg-card/70 text-foreground hover:bg-card"
+                "gap-1.5 border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
               )}
             >
-              <ShoppingBag className="size-4 text-amber-400" />
+              <ShoppingBag className="size-4 text-amber-300" />
               Bazar Manauara
             </Link>
             <Link
               href="/lugares"
               className={cn(
                 buttonVariants({ variant: "outline", size: "default" }),
-                "gap-1.5 border-border bg-card/70 text-foreground hover:bg-card"
+                "gap-1.5 border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
               )}
             >
-              <Store className="size-4 text-sky-400" />
+              <Store className="size-4 text-sky-300" />
               Lugares em Manaus
             </Link>
           </div>
@@ -639,7 +647,7 @@ export default async function DashboardHomePage() {
                             aria-hidden="true"
                             className="bg-marajoara-subtle absolute inset-0"
                           />
-                          <CalendarDays className="relative z-10 size-10 text-amber-300/75" />
+                          <CalendarDays className="relative z-10 size-10 text-amber-700/75 dark:text-amber-300/75" />
                         </div>
                       )}
 
@@ -662,7 +670,7 @@ export default async function DashboardHomePage() {
                     </div>
 
                     <CardContent className="space-y-2.5 pt-4 pb-2">
-                      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
                         <Clock className="size-3.5 shrink-0" />
                         <span className="capitalize">
                           {formatDateTimeManaus(ev.event_date)}
@@ -710,7 +718,7 @@ export default async function DashboardHomePage() {
                           "border border-border"
                         )}
                       >
-                        <ExternalLink className="size-3.5 text-amber-300" />
+                        <ExternalLink className="size-3.5 text-amber-700 dark:text-amber-300" />
                       </a>
                     )}
                   </div>
@@ -921,7 +929,7 @@ export default async function DashboardHomePage() {
                             />
                           ) : (
                             <div className="bg-encontro-aguas flex size-full items-center justify-center">
-                              <Store className="size-9 text-sky-300/80" />
+                              <Store className="size-9 text-sky-700/80 dark:text-sky-300/80" />
                             </div>
                           )}
 
@@ -1058,7 +1066,7 @@ export default async function DashboardHomePage() {
                   className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-amber-500/40 hover:bg-muted/60"
                 >
                   <span className="flex items-center gap-2.5">
-                    <CalendarDays className="size-4 text-amber-300" />
+                    <CalendarDays className="size-4 text-amber-700 dark:text-amber-300" />
                     Ver Eventos & Encontrões
                   </span>
                   <ArrowRight className="size-4 text-muted-foreground" />

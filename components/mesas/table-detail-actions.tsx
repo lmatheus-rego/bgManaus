@@ -262,14 +262,14 @@ export function TableDetailActions({
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/15 p-3">
                 <div className="flex items-center gap-2">
-                  <Clock className="size-4 text-amber-300" />
-                  <span className="text-sm font-medium text-amber-200">
+                  <Clock className="size-4 text-amber-700 dark:text-amber-300" />
+                  <span className="text-sm font-medium text-amber-800 dark:text-amber-200">
                     Solicitação enviada
                   </span>
                 </div>
                 <Badge
                   variant="outline"
-                  className="border-amber-500/40 bg-amber-500/20 text-amber-200"
+                  className="border-amber-500/40 bg-amber-500/20 text-amber-800 dark:text-amber-200"
                 >
                   Aguardando aprovação
                 </Badge>
@@ -301,8 +301,8 @@ export function TableDetailActions({
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/15 p-3">
                 <div className="flex items-center gap-2">
-                  <UserCheck className="size-4 text-emerald-300" />
-                  <span className="text-sm font-medium text-emerald-200">
+                  <UserCheck className="size-4 text-emerald-700 dark:text-emerald-300" />
+                  <span className="text-sm font-medium text-emerald-800 dark:text-emerald-200">
                     Você está na mesa!
                   </span>
                 </div>

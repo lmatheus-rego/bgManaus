@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
+import { useTheme } from "next-themes";
 import { ExternalLink, Globe, MapPin } from "lucide-react";
 import { MANAUS_CENTER_COORDS } from "@/lib/constants/manaus";
 import { cn } from "@/lib/utils";
@@ -29,21 +30,24 @@ interface ManausMapInnerProps {
 
 const KIND_STYLE: Record<
   MapMarkerKind,
-  { color: string; border: string; label: string }
+  { color: string; lightText: string; darkText: string; label: string }
 > = {
   table: {
-    color: "#10b981",
-    border: "#a7f3d0",
+    color: "#1f6e3d",
+    lightText: "#14532d",
+    darkText: "#a7f3d0",
     label: "Mesas",
   },
   event: {
-    color: "#f59e0b",
-    border: "#fde68a",
+    color: "#d97706",
+    lightText: "#92400e",
+    darkText: "#fde68a",
     label: "Eventos",
   },
   venue: {
-    color: "#38bdf8",
-    border: "#bae6fd",
+    color: "#0284c7",
+    lightText: "#075985",
+    darkText: "#bae6fd",
     label: "Lugares",
   },
 };
@@ -65,9 +69,13 @@ export default function ManausMapInner({
   heightClassName = "h-[380px]",
   showFilterBar = true,
 }: ManausMapInnerProps) {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
 
   const [mapMode, setMapMode] = useState<"interactive" | "iframe">(
     "interactive"
@@ -106,19 +114,21 @@ export default function ManausMapInner({
         scrollWheelZoom: false,
       });
 
-      L.tileLayer(
-        "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-        {
-          attribution:
-            '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CARTO',
-          subdomains: "abcd",
-          maxZoom: 19,
-        }
-      ).addTo(map);
+      const tileUrl = isDark
+        ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+        : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+
+      const tileLayer = L.tileLayer(tileUrl, {
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CARTO',
+        subdomains: "abcd",
+        maxZoom: 19,
+      }).addTo(map);
 
       const group = L.layerGroup().addTo(map);
       mapInstanceRef.current = map;
       layerGroupRef.current = group;
+      tileLayerRef.current = tileLayer;
 
       const resizeTimer = setTimeout(() => {
         map.invalidateSize();
@@ -135,11 +145,25 @@ export default function ManausMapInner({
         map.remove();
         mapInstanceRef.current = null;
         layerGroupRef.current = null;
+        tileLayerRef.current = null;
       };
     }
 
     return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapMode]);
+
+  useEffect(() => {
+    if (mapMode !== "interactive") return;
+    const map = mapInstanceRef.current;
+    const tileLayer = tileLayerRef.current;
+    if (!map || !tileLayer) return;
+
+    const nextUrl = isDark
+      ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+      : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+    tileLayer.setUrl(nextUrl);
+  }, [isDark, mapMode]);
 
   useEffect(() => {
     if (mapMode !== "interactive") return;
@@ -158,6 +182,9 @@ export default function ManausMapInner({
     const coordCount = new Map<string, number>();
     const bounds: L.LatLngExpression[] = [];
 
+    const titleColor = isDark ? "#f5f2eb" : "#1e241c";
+    const subColor = isDark ? "#a8b5ab" : "#5c5749";
+
     for (const marker of filteredMarkers) {
       const key = `${marker.lat.toFixed(4)},${marker.lng.toFixed(4)}`;
       const index = coordCount.get(key) ?? 0;
@@ -171,33 +198,34 @@ export default function ManausMapInner({
       bounds.push([lat, lng]);
 
       const style = KIND_STYLE[marker.kind];
+      const badgeTextColor = isDark ? style.darkText : style.lightText;
       const circle = L.circleMarker([lat, lng], {
         radius: 9,
-        color: style.border,
+        color: isDark ? style.darkText : "#ffffff",
         weight: 2,
         fillColor: style.color,
-        fillOpacity: 0.9,
+        fillOpacity: 0.92,
       });
 
       const badgeHtml = marker.badgeText
-        ? `<span style="display:inline-block;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;background:${style.color}26;color:${style.border};border:1px solid ${style.color}55;margin-bottom:6px;">${escapeHtml(marker.badgeText)}</span>`
+        ? `<span style="display:inline-block;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;background:${style.color}22;color:${badgeTextColor};border:1px solid ${style.color}55;margin-bottom:6px;">${escapeHtml(marker.badgeText)}</span>`
         : "";
 
       const subtitleHtml = marker.subtitle
-        ? `<p style="margin:4px 0 0;font-size:12px;color:#9cb2a8;">${escapeHtml(marker.subtitle)}</p>`
+        ? `<p style="margin:4px 0 0;font-size:12px;color:${subColor};">${escapeHtml(marker.subtitle)}</p>`
         : "";
 
       const addressHtml = marker.addressLabel
-        ? `<p style="margin:4px 0 0;font-size:11px;color:#e6efeb;">📍 ${escapeHtml(marker.addressLabel)}</p>`
-        : `<p style="margin:4px 0 0;font-size:11px;color:#9cb2a8;">📍 ${escapeHtml(marker.neighborhood)}</p>`;
+        ? `<p style="margin:4px 0 0;font-size:11px;color:${titleColor};">📍 ${escapeHtml(marker.addressLabel)}</p>`
+        : `<p style="margin:4px 0 0;font-size:11px;color:${subColor};">📍 ${escapeHtml(marker.neighborhood)}</p>`;
 
       const popupHtml = `
         <div style="min-width:200px;max-width:260px;font-family:inherit;">
           ${badgeHtml}
-          <p style="margin:0;font-size:13px;font-weight:700;color:#f2f6f4;line-height:1.3;">${escapeHtml(marker.title)}</p>
+          <p style="margin:0;font-size:13px;font-weight:700;color:${titleColor};line-height:1.3;">${escapeHtml(marker.title)}</p>
           ${subtitleHtml}
           ${addressHtml}
-          <a href="${escapeHtml(marker.href)}" style="display:inline-block;margin-top:8px;padding:4px 10px;border-radius:6px;background:${style.color};color:#032219;font-size:11px;font-weight:700;text-decoration:none;">
+          <a href="${escapeHtml(marker.href)}" style="display:inline-block;margin-top:8px;padding:4px 10px;border-radius:6px;background:${style.color};color:#ffffff;font-size:11px;font-weight:700;text-decoration:none;">
             Ver detalhes →
           </a>
         </div>
@@ -213,7 +241,7 @@ export default function ManausMapInner({
       map.fitBounds(L.latLngBounds(bounds), { padding: [36, 36], maxZoom: 14 });
     }
     map.invalidateSize();
-  }, [filteredMarkers, mapMode]);
+  }, [filteredMarkers, mapMode, isDark]);
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
@@ -242,8 +270,8 @@ export default function ManausMapInner({
                   )}
                   style={{
                     borderColor: `${info.color}66`,
-                    backgroundColor: `${info.color}22`,
-                    color: info.border,
+                    backgroundColor: `${info.color}1a`,
+                    color: isDark ? info.darkText : info.lightText,
                   }}
                 >
                   <span
@@ -274,7 +302,7 @@ export default function ManausMapInner({
               className={cn(
                 "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
                 mapMode === "iframe"
-                  ? "bg-amber-500/20 text-amber-300"
+                  ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >

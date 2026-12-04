@@ -186,7 +186,7 @@ export function TeamsDialog({
               {isCaptain && (
                 <Badge
                   variant="outline"
-                  className="gap-1 border-amber-500/40 bg-amber-500/15 text-amber-300"
+                  className="gap-1 border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
                 >
                   <Crown className="size-3" />
                   Capitão
@@ -243,7 +243,7 @@ export function TeamsDialog({
         </div>
 
         {isConfirmingLeave && isCaptain && (
-          <p className="mt-2 rounded-lg border border-amber-500/35 bg-amber-500/15 px-3 py-2 text-xs text-amber-200">
+          <p className="mt-2 rounded-lg border border-amber-500/35 bg-amber-500/15 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
             {otherMembersCount === 0
               ? "Como você é o único integrante, sair irá encerrar esta equipe."
               : "Ao sair, a capitania será transferida automaticamente para o integrante mais antigo."}

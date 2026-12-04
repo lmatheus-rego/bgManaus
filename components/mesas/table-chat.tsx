@@ -235,7 +235,7 @@ export function TableChat({
                         </span>
                       )}
                       {isSenderHost && (
-                        <span className="rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                        <span className="rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
                           Anfitrião
                         </span>
                       )}

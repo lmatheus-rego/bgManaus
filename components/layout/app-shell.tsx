@@ -20,6 +20,7 @@ import {
 import { signOutAction } from "@/actions/auth";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { PlayerAvatar } from "@/components/layout/player-avatar";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -136,7 +137,7 @@ export function AppShell({
                 className={cn(
                   "rounded-lg px-2 py-1 text-[11px] font-medium transition-colors",
                   searchTarget === "bazar"
-                    ? "bg-amber-500/20 text-amber-300"
+                    ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -145,8 +146,9 @@ export function AppShell({
             </div>
           </form>
 
-          {/* Painel do Jogador Logado: apenas avatar + apelido */}
+          {/* Painel do Jogador Logado: apenas avatar + apelido + alternador de tema */}
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             {isAuthenticated ? (
               <>
                 <Link
@@ -168,7 +170,7 @@ export function AppShell({
                   >
                     <Badge
                       variant="outline"
-                      className="gap-1 border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                      className="gap-1 border-amber-500/40 bg-amber-500/15 text-amber-700 hover:bg-amber-500/25 dark:text-amber-300"
                     >
                       <ShieldCheck className="size-3.5" />
                       {isAdmin ? "Admin" : "Organizador"}
@@ -332,7 +334,7 @@ export function AppShell({
               )}
             </div>
 
-            <span className="inline-flex items-center gap-1 text-xs text-amber-300/90">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300/90">
               <MapPin className="size-3.5" />
               Manaus / AM
             </span>

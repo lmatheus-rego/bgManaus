@@ -149,7 +149,7 @@ export function TableSeatingDiagram({
             />
           )}
           {!compact && (
-            <span className="mt-1 line-clamp-1 max-w-full text-[10px] font-semibold text-foreground/90">
+            <span className="mt-1 line-clamp-1 max-w-full text-[10px] font-semibold text-white/90">
               {gameTitle || TABLE_STATUS_LABELS[status]}
             </span>
           )}
@@ -175,14 +175,14 @@ export function TableSeatingDiagram({
               className={cn(
                 "absolute flex items-center justify-center rounded-full border text-[10px] font-bold shadow-sm transition-transform",
                 seat.kind === "host" &&
-                  "border-amber-400 bg-amber-500/25 text-amber-200 ring-2 ring-amber-500/20",
+                  "border-amber-500 bg-amber-500/20 text-amber-800 ring-2 ring-amber-500/20 dark:border-amber-400 dark:bg-amber-500/25 dark:text-amber-200",
                 seat.kind === "approved" &&
-                  "border-emerald-400 bg-emerald-500/25 text-emerald-200",
+                  "border-emerald-500 bg-emerald-500/20 text-emerald-800 dark:border-emerald-400 dark:bg-emerald-500/25 dark:text-emerald-200",
                 seat.kind === "pending" &&
-                  "border-dashed border-amber-400/70 bg-amber-500/10 text-amber-300",
+                  "border-dashed border-amber-500/70 bg-amber-500/15 text-amber-800 dark:border-amber-400/70 dark:bg-amber-500/10 dark:text-amber-300",
                 seat.kind === "empty" &&
                   (status === "open"
-                    ? "border-dashed border-emerald-500/50 bg-card text-emerald-400"
+                    ? "border-dashed border-emerald-600/50 bg-card text-emerald-700 dark:border-emerald-500/50 dark:text-emerald-400"
                     : "border-border bg-muted/40 text-muted-foreground")
               )}
             >
@@ -198,23 +198,23 @@ export function TableSeatingDiagram({
 
       {/* Legenda e Resumo */}
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1 text-amber-300">
-          <span className="size-2 rounded-full bg-amber-400" />
+        <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-300">
+          <span className="size-2 rounded-full bg-amber-500 dark:bg-amber-400" />
           Anfitrião
         </span>
-        <span className="inline-flex items-center gap-1 text-emerald-300">
-          <span className="size-2 rounded-full bg-emerald-400" />
+        <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-300">
+          <span className="size-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
           Ocupados ({occupiedCount})
         </span>
         {status === "open" && (
           <span className="inline-flex items-center gap-1 text-foreground">
-            <span className="size-2 rounded-full border border-dashed border-emerald-400" />
+            <span className="size-2 rounded-full border border-dashed border-emerald-600 dark:border-emerald-400" />
             Livres ({freeSeats})
           </span>
         )}
         {pendingCount > 0 && status === "open" && (
-          <span className="inline-flex items-center gap-1 text-amber-200/80">
-            <span className="size-2 rounded-full border border-dashed border-amber-400" />
+          <span className="inline-flex items-center gap-1 text-amber-700/90 dark:text-amber-200/80">
+            <span className="size-2 rounded-full border border-dashed border-amber-500 dark:border-amber-400" />
             Pendentes ({pendingCount})
           </span>
         )}

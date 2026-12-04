@@ -397,7 +397,7 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
                         className={cn(
                           "gap-1",
                           item.is_favorite &&
-                            "border-rose-500/40 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25"
+                            "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25"
                         )}
                         title="Alternar Favorito"
                       >
