@@ -72,6 +72,7 @@ export default async function PublicProfilePage({
       currentYear={details.currentYear}
       isOwnProfile={isOwnProfile}
       defaultAddress={defaultAddress}
+      playStats={details.playStats}
     />
   );
 }

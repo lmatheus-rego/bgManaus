@@ -14,6 +14,7 @@ import {
   Scale,
   ShieldCheck,
   Sparkles,
+  Timer,
   Trophy,
   Users,
 } from "lucide-react";
@@ -23,11 +24,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { normalizeNeighborhood } from "@/lib/constants/manaus";
 import { cn } from "@/lib/utils";
+import { formatDurationHuman } from "@/lib/utils/play-timer-storage";
 import type { Profile } from "@/types/database";
 import { EditProfileDialog } from "./edit-profile-dialog";
+import type { LudopediaConnectionSummary } from "./import-collection-dialog";
 import { InlineProfileEditor } from "./inline-profile-editor";
 import { LudotecaTabs } from "./ludoteca-tabs";
 import type {
+  ProfilePlayStats,
   ProfileRankingInfo,
   ProfileTeamInfo,
   UserGameWithGame,
@@ -41,6 +45,9 @@ interface ProfileViewProps {
   currentYear: number;
   isOwnProfile: boolean;
   defaultAddress?: string | null;
+  playStats?: ProfilePlayStats;
+  ludopediaOAuthEnabled?: boolean;
+  ludopediaConnection?: LudopediaConnectionSummary | null;
 }
 
 const ROLE_BADGE_MAP: Record<
@@ -65,6 +72,14 @@ export function ProfileView({
   currentYear,
   isOwnProfile,
   defaultAddress = null,
+  playStats = {
+    totalPlays: 0,
+    totalSeconds: 0,
+    distinctGames: 0,
+    wins: 0,
+  },
+  ludopediaOAuthEnabled = false,
+  ludopediaConnection = null,
 }: ProfileViewProps) {
   const displayName = profile.full_name || profile.username;
   const neighborhoodLabel = normalizeNeighborhood(profile.neighborhood);
@@ -571,8 +586,60 @@ export function ProfileView({
         )}
       </section>
 
+      {/* Resumo do Diário de Partidas & Tempo Jogado */}
+      <Card className="border-primary/20 bg-card">
+        <CardContent className="flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/15 text-primary">
+              <Timer className="size-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-foreground">
+                Diário de Partidas &amp; Tempo de Jogo
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                <strong className="text-foreground">
+                  {playStats.totalPlays}
+                </strong>{" "}
+                {playStats.totalPlays === 1 ? "partida" : "partidas"} •{" "}
+                <strong className="text-primary">
+                  {playStats.totalSeconds > 0
+                    ? formatDurationHuman(playStats.totalSeconds)
+                    : "0 min"}
+                </strong>{" "}
+                jogados •{" "}
+                <strong className="text-foreground">
+                  {playStats.distinctGames}
+                </strong>{" "}
+                {playStats.distinctGames === 1 ? "jogo" : "jogos"} •{" "}
+                <strong className="text-amber-600 dark:text-amber-400">
+                  {playStats.wins}
+                </strong>{" "}
+                {playStats.wins === 1 ? "vitória" : "vitórias"}
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href="/partidas"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "gap-1.5 self-start sm:self-auto"
+            )}
+          >
+            <Timer className="size-4 text-primary" />
+            {isOwnProfile ? "Cronometrar / Registrar Partida" : "Ver Partidas"}
+          </Link>
+        </CardContent>
+      </Card>
+
       {/* Ludoteca Interativa em 4 Abas */}
-      <LudotecaTabs userGames={userGames} isOwnProfile={isOwnProfile} />
+      <LudotecaTabs
+        userGames={userGames}
+        isOwnProfile={isOwnProfile}
+        ludopediaOAuthEnabled={ludopediaOAuthEnabled}
+        ludopediaConnection={ludopediaConnection}
+      />
     </div>
   );
 }

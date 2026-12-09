@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Store,
+  Timer,
   Trophy,
   User,
   Users,
@@ -22,6 +23,7 @@ import { BrandLogo } from "@/components/layout/brand-logo";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { PlayerAvatar } from "@/components/layout/player-avatar";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { FloatingTimerBar } from "@/components/partidas/floating-timer-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -49,6 +51,7 @@ interface AppShellProps {
 const PORTAL_NAV_ITEMS = [
   { href: "/", label: "Início", icon: Home },
   { href: "/mesas", label: "Mesas", icon: Users },
+  { href: "/partidas", label: "Partidas", icon: Timer },
   { href: "/bazar", label: "Bazar", icon: ShoppingBag },
   { href: "/ranking", label: "Ranking LABG", icon: Trophy },
   { href: "/eventos", label: "Eventos", icon: CalendarDays },
@@ -371,6 +374,9 @@ export function AppShell({
         </div>
       </footer>
 
+      {/* Cronômetro flutuante de partida em andamento */}
+      <FloatingTimerBar />
+
       {/* Bottom Navigation Mobile */}
       <nav
         aria-label="Navegação móvel"
@@ -397,6 +403,16 @@ export function AppShell({
           <span>Mesas</span>
         </Link>
         <Link
+          href="/partidas"
+          className={cn(
+            "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors",
+            isActivePath("/partidas") ? "text-primary" : "text-muted-foreground"
+          )}
+        >
+          <Timer className="size-4" />
+          <span>Partidas</span>
+        </Link>
+        <Link
           href="/bazar"
           className={cn(
             "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors",
@@ -415,18 +431,6 @@ export function AppShell({
         >
           <Trophy className="size-4" />
           <span>LABG</span>
-        </Link>
-        <Link
-          href="/lugares"
-          className={cn(
-            "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors",
-            isActivePath("/lugares") || isActivePath("/eventos")
-              ? "text-primary"
-              : "text-muted-foreground"
-          )}
-        >
-          <Store className="size-4" />
-          <span>Lugares</span>
         </Link>
         <Link
           href={isAuthenticated ? "/meu-perfil" : "/login"}

@@ -765,6 +765,168 @@ export interface Database {
           },
         ];
       };
+      play_sessions: {
+        Row: {
+          id: string;
+          recorded_by: string;
+          game_id: string;
+          table_id: string | null;
+          played_at: string;
+          started_at: string | null;
+          ended_at: string | null;
+          duration_seconds: number;
+          neighborhood: string | null;
+          location_name: string | null;
+          is_cooperative: boolean;
+          coop_won: boolean | null;
+          rating: number | null;
+          notes: string | null;
+          is_public: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          recorded_by: string;
+          game_id: string;
+          table_id?: string | null;
+          played_at?: string;
+          started_at?: string | null;
+          ended_at?: string | null;
+          duration_seconds?: number;
+          neighborhood?: string | null;
+          location_name?: string | null;
+          is_cooperative?: boolean;
+          coop_won?: boolean | null;
+          rating?: number | null;
+          notes?: string | null;
+          is_public?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          recorded_by?: string;
+          game_id?: string;
+          table_id?: string | null;
+          played_at?: string;
+          started_at?: string | null;
+          ended_at?: string | null;
+          duration_seconds?: number;
+          neighborhood?: string | null;
+          location_name?: string | null;
+          is_cooperative?: boolean;
+          coop_won?: boolean | null;
+          rating?: number | null;
+          notes?: string | null;
+          is_public?: boolean;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "play_sessions_recorded_by_fkey";
+            columns: ["recorded_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "play_sessions_game_id_fkey";
+            columns: ["game_id"];
+            isOneToOne: false;
+            referencedRelation: "games";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "play_sessions_table_id_fkey";
+            columns: ["table_id"];
+            isOneToOne: false;
+            referencedRelation: "game_tables";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      play_session_players: {
+        Row: {
+          id: string;
+          session_id: string;
+          user_id: string | null;
+          player_name: string;
+          score: number | null;
+          is_winner: boolean;
+          is_new_player: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          session_id: string;
+          user_id?: string | null;
+          player_name: string;
+          score?: number | null;
+          is_winner?: boolean;
+          is_new_player?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          session_id?: string;
+          user_id?: string | null;
+          player_name?: string;
+          score?: number | null;
+          is_winner?: boolean;
+          is_new_player?: boolean;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "play_session_players_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "play_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "play_session_players_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      user_ludopedia_connections: {
+        Row: {
+          user_id: string;
+          ludopedia_user_id: string | null;
+          ludopedia_username: string | null;
+          access_token: string;
+          connected_at: string;
+          last_synced_at: string | null;
+        };
+        Insert: {
+          user_id: string;
+          ludopedia_user_id?: string | null;
+          ludopedia_username?: string | null;
+          access_token: string;
+          connected_at?: string;
+          last_synced_at?: string | null;
+        };
+        Update: {
+          user_id?: string;
+          ludopedia_user_id?: string | null;
+          ludopedia_username?: string | null;
+          access_token?: string;
+          connected_at?: string;
+          last_synced_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "user_ludopedia_connections_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       v_monthly_individual_ranking: {
@@ -862,6 +1024,11 @@ export type CommunityEvent = Database["public"]["Tables"]["events"]["Row"];
 export type Venue = Database["public"]["Tables"]["venues"]["Row"];
 export type NotificationItem =
   Database["public"]["Tables"]["notifications"]["Row"];
+export type PlaySession = Database["public"]["Tables"]["play_sessions"]["Row"];
+export type PlaySessionPlayer =
+  Database["public"]["Tables"]["play_session_players"]["Row"];
+export type UserLudopediaConnection =
+  Database["public"]["Tables"]["user_ludopedia_connections"]["Row"];
 
 export type MonthlyIndividualRanking =
   Database["public"]["Views"]["v_monthly_individual_ranking"]["Row"];

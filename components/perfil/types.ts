@@ -19,10 +19,18 @@ export interface ProfileRankingInfo {
   months_participated: number;
 }
 
+export interface ProfilePlayStats {
+  totalPlays: number;
+  totalSeconds: number;
+  distinctGames: number;
+  wins: number;
+}
+
 export interface ProfileAggregateData {
   profile: Profile;
   userGames: UserGameWithGame[];
   teams: ProfileTeamInfo[];
   annualRanking: ProfileRankingInfo | null;
   currentYear: number;
+  playStats: ProfilePlayStats;
 }

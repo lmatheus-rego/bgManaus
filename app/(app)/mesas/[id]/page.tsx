@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Sparkles,
   Swords,
+  Timer,
   Users,
 } from "lucide-react";
 import {
@@ -27,6 +28,7 @@ import {
   TABLE_STATUS_LABELS,
 } from "@/lib/constants/manaus";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 import type {
   AddressVisibility,
   Game,
@@ -442,6 +444,19 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                 <Users className="size-4 text-primary" />
                 {occupiedSeats}/{table.max_players} jogadores
               </span>
+
+              {user && (
+                <Link
+                  href={`/partidas?mesa=${table.id}`}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "xs" }),
+                    "gap-1.5 border-primary/40 text-primary hover:bg-primary/10"
+                  )}
+                >
+                  <Timer className="size-3.5" />
+                  Cronometrar / Registrar Partida
+                </Link>
+              )}
             </div>
           </div>
 

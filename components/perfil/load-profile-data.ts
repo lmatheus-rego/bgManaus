@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import type { Team } from "@/types/database";
 import type {
+  ProfilePlayStats,
   ProfileRankingInfo,
   ProfileTeamInfo,
   UserGameWithGame,
@@ -17,8 +18,15 @@ export async function loadProfileDetails(profileId: string): Promise<{
   teams: ProfileTeamInfo[];
   annualRanking: ProfileRankingInfo | null;
   currentYear: number;
+  playStats: ProfilePlayStats;
 }> {
   const currentYear = new Date().getFullYear();
+  const emptyStats: ProfilePlayStats = {
+    totalPlays: 0,
+    totalSeconds: 0,
+    distinctGames: 0,
+    wins: 0,
+  };
   const hasSupabaseEnv = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -30,13 +38,14 @@ export async function loadProfileDetails(profileId: string): Promise<{
       teams: [],
       annualRanking: null,
       currentYear,
+      playStats: emptyStats,
     };
   }
 
   try {
     const supabase = await createClient();
 
-    const [gamesRes, teamsRes, rankingRes] = await Promise.all([
+    const [gamesRes, teamsRes, rankingRes, playsRes] = await Promise.all([
       supabase
         .from("user_games")
         .select("*, game:games(*)")
@@ -55,6 +64,13 @@ export async function loadProfileDetails(profileId: string): Promise<{
         .eq("user_id", profileId)
         .eq("year", currentYear)
         .maybeSingle(),
+      supabase
+        .from("play_sessions")
+        .select(
+          "id, game_id, duration_seconds, is_cooperative, coop_won, players:play_session_players(user_id, is_winner)"
+        )
+        .eq("recorded_by", profileId)
+        .limit(200),
     ]);
 
     const userGames = ((gamesRes.data ?? []) as UserGameWithGame[]).filter(
@@ -84,11 +100,36 @@ export async function loadProfileDetails(profileId: string): Promise<{
         }
       : null;
 
+    const playRows = (playsRes.data ?? []) as Array<{
+      id: string;
+      game_id: string;
+      duration_seconds: number;
+      is_cooperative: boolean;
+      coop_won: boolean | null;
+      players: Array<{ user_id: string | null; is_winner: boolean }> | null;
+    }>;
+
+    const playStats: ProfilePlayStats = {
+      totalPlays: playRows.length,
+      totalSeconds: playRows.reduce(
+        (sum, row) => sum + Math.max(0, row.duration_seconds ?? 0),
+        0
+      ),
+      distinctGames: new Set(playRows.map((row) => row.game_id)).size,
+      wins: playRows.filter((row) => {
+        if (row.is_cooperative) return Boolean(row.coop_won);
+        return (row.players ?? []).some(
+          (p) => p.user_id === profileId && p.is_winner
+        );
+      }).length,
+    };
+
     return {
       userGames,
       teams,
       annualRanking,
       currentYear,
+      playStats,
     };
   } catch {
     return {
@@ -96,6 +137,7 @@ export async function loadProfileDetails(profileId: string): Promise<{
       teams: [],
       annualRanking: null,
       currentYear,
+      playStats: emptyStats,
     };
   }
 }

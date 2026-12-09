@@ -39,7 +39,8 @@ bgManaus/
 │   ├── email/
 │   │   └── notifications.ts         # Notificações no site (individuais + broadcast comunitário) e e-mail via Resend API
 │   └── utils/
-│       └── image-optimizer.ts       # Otimização client-side para WebP (avatars 256px, fotos 1200px)
+│       ├── image-optimizer.ts       # Otimização client-side para WebP (avatars 256px, fotos 1200px)
+│       └── play-timer-storage.ts    # Estado persistente do cronômetro de partida (localStorage)
 ├── components/
 │   ├── ui/                          # shadcn/ui (Base UI)
 │   ├── auth/                        # GoogleAuthButton (OAuth Google para login e cadastro)
@@ -47,15 +48,18 @@ bgManaus/
 │   ├── games/                       # GameSearchCombobox (Portal body + auto-persistência + modal manual BG/RPG)
 │   ├── home/                        # HomeHeroCarousel (criar/entrar em mesas + eventos), HomeTablesSection (assentos) e HomeRankingCard (LABG)
 │   ├── mesas/                       # Mesas (BG/RPG, jogo em aberto), TableSeatingDiagram e chat realtime
+│   ├── partidas/                    # PartidasHub (cronômetro ao vivo estilo Ludohall + diário) e FloatingTimerBar
 │   ├── bazar/                       # Vitrine, modal anúncio (WebP), chat privado
 │   ├── ranking/                     # Ranking mensal/anual LABG, pódio, equipes, admin
 │   ├── eventos/                     # Mural e criação de eventos
 │   ├── lugares/                     # Vitrine de lojas/luderias/RPG, solicitação e painel admin
-│   └── perfil/                      # Perfil completo (edição inline + modal, avatares, endereço privado), ludoteca
+│   └── perfil/                      # Perfil completo, importação Ludopedia (CSV/lista + OAuth), ludoteca
 ├── actions/
 │   ├── auth.ts                      # Login, cadastro e logout
 │   ├── games.ts                     # ensureGameInCatalogAction + cadastro manual BG/RPG
+│   ├── ludopedia.ts                 # Importação em lote da coleção (CSV/lista) e sincronização OAuth Ludopedia
 │   ├── mesas.ts                     # Server Actions de mesas (jogo opcional, categoria RPG/BG, notificações) e chat
+│   ├── partidas.ts                  # Server Actions do diário de partidas com cronômetro
 │   ├── bazar.ts                     # Server Actions de bazar, mensagens privadas e notificações
 │   ├── notifications.ts             # Marcar notificações como lidas
 │   ├── competicoes.ts               # Server Actions de equipes, competições LABG, ranking e eventos
@@ -66,12 +70,15 @@ bgManaus/
 │   ├── icon.png                     # Favicon PNG oficial Mesa Aberta Manaus
 │   ├── layout.tsx                   # RootLayout PT-BR + ThemeProvider (claro padrão) + NavigationProgress + Toaster
 │   ├── auth/callback/route.ts       # OAuth / PKCE callback com auto-heal de perfil
-│   ├── api/games/search/route.ts    # Cache local + catálogo embutido + Ludopedia + api.theboardgamedb.com/v1/search
+│   ├── api/
+│   │   ├── games/search/route.ts    # Cache local + catálogo embutido + Ludopedia + api.theboardgamedb.com/v1/search
+│   │   └── ludopedia/               # connect + callback OAuth oficial da Ludopedia
 │   ├── (auth)/                      # /login, /cadastro (Email + Google)
 │   └── (app)/
 │       ├── layout.tsx               # AppShell com getCurrentUserAndProfile()
 │       ├── page.tsx                 # Portal Home (Carrossel Eventos, Mesas BG/RPG com assentos, Ranking LABG, Bazar, Lugares)
 │       ├── mesas/                   # /mesas, /mesas/nova, /mesas/[id]
+│       ├── partidas/                # /partidas (Diário de Partidas & Cronômetro ao Vivo)
 │       ├── bazar/                   # /bazar
 │       ├── mensagens/               # /mensagens
 │       ├── ranking/                 # /ranking (LABG Mensal e Anual)
@@ -89,7 +96,8 @@ bgManaus/
         ├── 0003_mesa_aberta_rpg.sql # Categoria BG/RPG e decide_on_spot em game_tables + seed RPG
         ├── 0004_fix_grants_and_permissions.sql # GRANTs completos no schema public, backfill de profiles e consolidação idempotente
         ├── 0005_notifications.sql   # Tabela notifications, RLS, Realtime e GRANTs
-        └── 0006_notifications_broadcast.sql # Tipos new_table e new_bazar_item no sininho (notificação comunitária)
+        ├── 0006_notifications_broadcast.sql # Tipos new_table e new_bazar_item no sininho (notificação comunitária)
+        └── 0007_play_sessions_and_ludopedia.sql # Diário de partidas (play_sessions, play_session_players) e OAuth Ludopedia
 ```
 
 ---
