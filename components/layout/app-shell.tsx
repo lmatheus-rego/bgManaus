@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   CalendarDays,
   HeartHandshake,
@@ -10,7 +9,6 @@ import {
   LogOut,
   MapPin,
   MessageSquare,
-  Search,
   ShieldCheck,
   ShoppingBag,
   Store,
@@ -36,7 +34,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { NotificationItem, Profile } from "@/types/database";
 
@@ -69,10 +66,6 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const [globalSearch, setGlobalSearch] = useState("");
-  const [searchTarget, setSearchTarget] = useState<"mesas" | "bazar">("mesas");
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   const isAdmin = profile?.role === "admin";
   const isStaff =
@@ -88,24 +81,9 @@ export function AppShell({
     return pathname === href || pathname.startsWith(`${href}/`);
   }
 
-  function handleGlobalSearch(e: React.FormEvent) {
-    e.preventDefault();
-    const term = globalSearch.trim();
-    setMobileSearchOpen(false);
-    if (!term) {
-      router.push(searchTarget === "mesas" ? "/mesas" : "/bazar");
-      return;
-    }
-    if (searchTarget === "mesas") {
-      router.push(`/mesas?jogo=${encodeURIComponent(term)}`);
-    } else {
-      router.push(`/bazar?q=${encodeURIComponent(term)}`);
-    }
-  }
-
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      {/* Header estilo Portal (Ludopedia + Identidade Amazônica) */}
+      {/* Header estilo Portal (Identidade Amazônica) */}
       <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 md:h-16 md:gap-3 lg:px-8">
           <Link
@@ -115,61 +93,8 @@ export function AppShell({
             <BrandLogo size="md" />
           </Link>
 
-          {/* Busca Global (Desktop/Tablet) */}
-          <form
-            onSubmit={handleGlobalSearch}
-            className="hidden max-w-md flex-1 items-center gap-1.5 rounded-xl border border-border bg-background/80 p-1 md:flex"
-          >
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="text"
-                value={globalSearch}
-                onChange={(e) => setGlobalSearch(e.target.value)}
-                placeholder="Buscar board game ou RPG..."
-                className="h-8 border-0 bg-transparent pl-8 text-sm shadow-none focus-visible:ring-0"
-              />
-            </div>
-            <div className="flex items-center gap-1 pr-0.5">
-              <button
-                type="button"
-                onClick={() => setSearchTarget("mesas")}
-                className={cn(
-                  "rounded-lg px-2 py-1 text-[11px] font-medium transition-colors",
-                  searchTarget === "mesas"
-                    ? "bg-primary/20 text-primary"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                Mesas
-              </button>
-              <button
-                type="button"
-                onClick={() => setSearchTarget("bazar")}
-                className={cn(
-                  "rounded-lg px-2 py-1 text-[11px] font-medium transition-colors",
-                  searchTarget === "bazar"
-                    ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                Bazar
-              </button>
-            </div>
-          </form>
-
-          {/* Painel do Jogador Logado: busca mobile + tema + sininho + avatar e apelido */}
+          {/* Painel do Jogador Logado: tema + sininho + avatar e apelido */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Abrir busca"
-              onClick={() => setMobileSearchOpen((prev) => !prev)}
-              className="md:hidden"
-            >
-              <Search className="size-4" />
-            </Button>
             <ThemeToggle />
             {isAuthenticated ? (
               <>
@@ -396,50 +321,6 @@ export function AppShell({
             </span>
           </nav>
         </div>
-
-        {/* Barra de Busca Mobile Expansível */}
-        {mobileSearchOpen && (
-          <form
-            onSubmit={handleGlobalSearch}
-            className="flex items-center gap-1.5 border-t border-border bg-background px-3 py-2 md:hidden"
-          >
-            <Input
-              type="text"
-              value={globalSearch}
-              onChange={(e) => setGlobalSearch(e.target.value)}
-              placeholder="Buscar jogo ou RPG..."
-              autoFocus
-              className="h-9 flex-1 text-sm"
-            />
-            <button
-              type="button"
-              onClick={() => setSearchTarget("mesas")}
-              className={cn(
-                "rounded-lg px-2.5 py-1.5 text-xs font-semibold",
-                searchTarget === "mesas"
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground"
-              )}
-            >
-              Mesas
-            </button>
-            <button
-              type="button"
-              onClick={() => setSearchTarget("bazar")}
-              className={cn(
-                "rounded-lg px-2.5 py-1.5 text-xs font-semibold",
-                searchTarget === "bazar"
-                  ? "bg-amber-500 text-stone-950"
-                  : "bg-muted text-muted-foreground"
-              )}
-            >
-              Bazar
-            </button>
-            <Button type="submit" size="sm">
-              Ir
-            </Button>
-          </form>
-        )}
       </header>
 
       {/* Conteúdo Principal com transição suave por rota */}
