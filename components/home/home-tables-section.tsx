@@ -70,26 +70,27 @@ function getCategoryBadgeClass(category: TableCategory): string {
 export function HomeTablesSection({ tables }: HomeTablesSectionProps) {
   return (
     <section className="space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-foreground">
-            Mesas Abertas em Manaus
+          <h2 className="text-lg font-bold tracking-tight text-foreground sm:text-xl">
+            Mesas Abertas
           </h2>
-          <p className="text-xs text-muted-foreground sm:text-sm">
-            Mesas de Board Games &amp; RPG com vagas e assentos em tempo real.
+          <p className="text-xs text-muted-foreground">
+            Board Games &amp; RPG com vagas por bairro.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <Link
             href="/mesas/nova"
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "gap-1.5"
+              "gap-1"
             )}
           >
             <PlusCircle className="size-3.5 text-primary" />
-            Criar Mesa
+            <span className="hidden sm:inline">Criar Mesa</span>
+            <span className="sm:hidden">Nova</span>
           </Link>
 
           <Link

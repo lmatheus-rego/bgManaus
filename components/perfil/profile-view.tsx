@@ -1,9 +1,10 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import {
-  Award,
   BookOpen,
   CalendarClock,
-  Clock,
   Crown,
   Dice5,
   Dices,
@@ -12,7 +13,6 @@ import {
   Hourglass,
   Lock,
   MapPin,
-  Scale,
   ShieldCheck,
   Sparkles,
   Timer,
@@ -22,13 +22,16 @@ import {
 import { PlayerAvatar } from "@/components/layout/player-avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { normalizeNeighborhood } from "@/lib/constants/manaus";
+import { Card, CardContent } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  normalizeNeighborhood,
+  VERSATILE_PREFERENCE,
+} from "@/lib/constants/manaus";
 import { cn } from "@/lib/utils";
 import { formatDurationHuman } from "@/lib/utils/play-timer-storage";
 import type { Profile } from "@/types/database";
 import { EditProfileDialog } from "./edit-profile-dialog";
-import { InlineProfileEditor } from "./inline-profile-editor";
 import { LudotecaTabs } from "./ludoteca-tabs";
 import type {
   ProfilePlayStats,
@@ -54,11 +57,13 @@ const ROLE_BADGE_MAP: Record<
 > = {
   organizer: {
     label: "Organizador LABG",
-    className: "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+    className:
+      "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
   },
   admin: {
-    label: "Administrador",
-    className: "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300",
+    label: "Admin",
+    className:
+      "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300",
   },
 };
 
@@ -77,592 +82,444 @@ export function ProfileView({
     wins: 0,
   },
 }: ProfileViewProps) {
+  const [activeSection, setActiveSection] = useState<
+    "sobre" | "ludoteca" | "partidas"
+  >("sobre");
+
   const displayName = profile.full_name || profile.username;
   const neighborhoodLabel = normalizeNeighborhood(profile.neighborhood);
-
   const roleBadge =
     profile.role === "admin" || profile.role === "organizer"
       ? ROLE_BADGE_MAP[profile.role]
       : null;
 
   const ownedCount = userGames.filter((g) => g.is_owned).length;
-  const wishlistCount = userGames.filter((g) => g.want_to_play).length;
   const favoriteItems = userGames.filter((g) => g.is_favorite && g.game);
-  const listingsCount = userGames.filter(
-    (g) => g.listing_type !== "none"
-  ).length;
-
   const favoriteStyles = profile.favorite_styles ?? [];
   const favoriteMechanics = profile.favorite_mechanics ?? [];
   const availabilityDays = profile.availability_days ?? [];
   const availabilityPeriods = profile.availability_periods ?? [];
 
-  const isProfileIncomplete =
+  const isVersatile =
+    favoriteStyles.includes(VERSATILE_PREFERENCE) ||
+    favoriteMechanics.includes(VERSATILE_PREFERENCE);
+
+  const needsMatchSetup =
     isOwnProfile &&
-    (!profile.full_name ||
-      !profile.boardgame_story ||
-      favoriteStyles.length === 0 ||
-      availabilityDays.length === 0);
+    (availabilityDays.length === 0 ||
+      (favoriteStyles.length === 0 && favoriteMechanics.length === 0));
 
   return (
-    <div className="space-y-8">
-      {/* Banner de incentivo para completar o perfil */}
-      {isProfileIncomplete && (
-        <div className="flex flex-col justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3.5 sm:flex-row sm:items-center">
-          <div className="space-y-0.5">
-            <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">
-              Complete seu perfil no Mesa Aberta Manaus!
-            </p>
-            <p className="text-xs text-amber-800/80 dark:text-amber-200/80">
-              Preencha seus dados abaixo (avatar, apelido, história com jogos &
-              RPG, disponibilidade e endereço privado para mesas).
-            </p>
-          </div>
-          <EditProfileDialog
-            profile={profile}
-            defaultAddress={defaultAddress}
-            triggerLabel="Editar no Modal"
-            triggerVariant="default"
-          />
-        </div>
-      )}
+    <div className="space-y-5">
+      {/* Cabeçalho Compacto do Jogador */}
+      <Card className="overflow-hidden border-border">
+        <div className="bg-encontro-aguas bg-marajoara-subtle h-20 sm:h-24" />
+        <CardContent className="-mt-12 space-y-4 pb-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex items-end gap-3.5">
+              <PlayerAvatar
+                name={displayName}
+                avatarUrl={profile.avatar_url}
+                avatarPreset={profile.avatar_preset}
+                size="lg"
+                className="size-20 shrink-0 border-4 border-card shadow-md sm:size-24"
+                fallbackClassName="text-xl"
+              />
 
-      {/* Cabeçalho do Jogador + Card de Ranking Anual LABG */}
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <Card className="overflow-hidden border-border">
-          <div className="bg-encontro-aguas bg-marajoara-subtle h-28 border-b border-border/60" />
-          <CardContent className="-mt-14 space-y-5 pb-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                <PlayerAvatar
-                  name={displayName}
-                  avatarUrl={profile.avatar_url}
-                  avatarPreset={profile.avatar_preset}
-                  size="lg"
-                  className="size-24 border-4 border-card shadow-lg sm:size-28"
-                  fallbackClassName="text-2xl"
-                />
-
-                <div className="space-y-1.5 pb-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                      {displayName}
-                    </h1>
-                    {roleBadge && (
-                      <Badge
-                        variant="outline"
-                        className={cn("gap-1", roleBadge.className)}
-                      >
-                        <ShieldCheck className="size-3" />
-                        {roleBadge.label}
-                      </Badge>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                    <span className="font-medium text-foreground/85">
-                      @{profile.username}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="size-3.5 text-primary" />
-                      {neighborhoodLabel} • Manaus/AM
-                    </span>
-                    {profile.hobby_time && (
-                      <span className="inline-flex items-center gap-1 text-amber-700/90 dark:text-amber-300/90">
-                        <Hourglass className="size-3.5" />
-                        {profile.hobby_time}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {isOwnProfile && (
-                <div className="flex items-center gap-2 sm:pb-1">
-                  <EditProfileDialog
-                    profile={profile}
-                    defaultAddress={defaultAddress}
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Aviso privado de endereço salvo (apenas dono) */}
-            {isOwnProfile && defaultAddress && (
-              <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                <Lock className="size-3.5 shrink-0 text-amber-400" />
-                <span>
-                  <strong className="text-foreground">
-                    Endereço salvo para mesas (privado):
-                  </strong>{" "}
-                  disponível apenas para você preencher novas mesas rapidamente.
-                </span>
-              </div>
-            )}
-
-            {/* Bio + História com o Board Game */}
-            <div className="space-y-3">
-              {profile.bio && (
-                <p className="max-w-3xl text-sm leading-relaxed text-foreground/90">
-                  {profile.bio}
-                </p>
-              )}
-
-              {profile.boardgame_story ? (
-                <div className="rounded-xl border border-border bg-muted/30 p-3.5">
-                  <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-amber-700 dark:text-amber-300 uppercase">
-                    <BookOpen className="size-3.5" />
-                    História com Board Games & RPG
-                  </div>
-                  <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/90">
-                    {profile.boardgame_story}
-                  </p>
-                </div>
-              ) : (
-                isOwnProfile && (
-                  <p className="text-sm italic text-muted-foreground">
-                    Conte sua história nos tabuleiros e mesas de RPG clicando em
-                    &ldquo;Editar Meus Dados&rdquo;.
-                  </p>
-                )
-              )}
-            </div>
-
-            {/* Métricas rápidas da ludoteca */}
-            <div className="flex flex-wrap gap-2.5 text-xs text-muted-foreground">
-              <span className="rounded-lg border border-border bg-muted/40 px-3 py-1.5">
-                <strong className="text-foreground">{ownedCount}</strong> na
-                coleção
-              </span>
-              <span className="rounded-lg border border-border bg-muted/40 px-3 py-1.5">
-                <strong className="text-foreground">{favoriteItems.length}</strong>{" "}
-                favorito(s)
-              </span>
-              <span className="rounded-lg border border-border bg-muted/40 px-3 py-1.5">
-                <strong className="text-foreground">{wishlistCount}</strong>{" "}
-                quero jogar
-              </span>
-              <span className="rounded-lg border border-border bg-muted/40 px-3 py-1.5">
-                <strong className="text-foreground">{listingsCount}</strong>{" "}
-                no bazar
-              </span>
-            </div>
-
-            {/* Disponibilidade Geral de Dias e Horários */}
-            <div className="space-y-2 border-t border-border pt-4">
-              <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                <CalendarClock className="size-3.5 text-primary" />
-                Disponibilidade de Dias e Horários
-              </div>
-              {availabilityDays.length > 0 ||
-              availabilityPeriods.length > 0 ||
-              profile.availability_notes ? (
-                <div className="space-y-2">
-                  <div className="flex flex-wrap gap-1.5">
-                    {availabilityDays.map((day) => (
-                      <Badge
-                        key={day}
-                        variant="outline"
-                        className="border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                      >
-                        {day}
-                      </Badge>
-                    ))}
-                    {availabilityPeriods.map((period) => (
-                      <Badge
-                        key={period}
-                        variant="outline"
-                        className="border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                      >
-                        {period}
-                      </Badge>
-                    ))}
-                  </div>
-                  {profile.availability_notes && (
-                    <p className="text-xs text-muted-foreground">
-                      {profile.availability_notes}
-                    </p>
+              <div className="min-w-0 space-y-1 pb-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h1 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                    {displayName}
+                  </h1>
+                  {roleBadge && (
+                    <Badge
+                      variant="outline"
+                      className={cn("gap-1 text-[10px]", roleBadge.className)}
+                    >
+                      <ShieldCheck className="size-3" />
+                      {roleBadge.label}
+                    </Badge>
+                  )}
+                  {isVersatile && (
+                    <Badge className="gap-1 bg-emerald-600 text-[10px] text-white">
+                      <Sparkles className="size-2.5" />
+                      Versátil
+                    </Badge>
                   )}
                 </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Disponibilidade ainda não informada.
-                </p>
+
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground sm:text-sm">
+                  <span className="font-medium text-foreground/85">
+                    @{profile.username}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="size-3.5 text-primary" />
+                    {neighborhoodLabel}
+                  </span>
+                  {profile.hobby_time && (
+                    <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+                      <Hourglass className="size-3" />
+                      {profile.hobby_time}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 sm:pb-0.5">
+              {isOwnProfile && (
+                <EditProfileDialog
+                  profile={profile}
+                  defaultAddress={defaultAddress}
+                  triggerLabel="Editar Perfil"
+                  triggerVariant="default"
+                />
               )}
-            </div>
-
-            {/* Tipos de Jogos e Mecânicas Favoritas */}
-            <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  <Sparkles className="size-3.5 text-amber-400" />
-                  Tipos de Jogos Favoritos
-                </div>
-                {favoriteStyles.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {favoriteStyles.map((style) => (
-                      <Badge
-                        key={style}
-                        variant="outline"
-                        className="border-amber-500/35 bg-amber-500/15 font-normal text-amber-800 dark:text-amber-200"
-                      >
-                        {style}
-                      </Badge>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Nenhum tipo selecionado.
-                  </p>
+              <Link
+                href="/match"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "gap-1.5"
                 )}
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  <Dices className="size-3.5 text-primary" />
-                  Mecânicas Favoritas
-                </div>
-                {favoriteMechanics.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {favoriteMechanics.map((mech) => (
-                      <Badge
-                        key={mech}
-                        variant="secondary"
-                        className="font-normal"
-                      >
-                        {mech}
-                      </Badge>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Nenhuma mecânica selecionada.
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Equipes */}
-            <div className="space-y-2 border-t border-border pt-4">
-              <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                <Users className="size-3.5 text-primary" />
-                Equipes na Comunidade LABG
-              </div>
-              {teams.length > 0 ? (
-                <div className="flex flex-wrap gap-2">
-                  {teams.map(({ id, team }) => {
-                    const isCaptain = team.captain_id === profile.id;
-                    return (
-                      <Link
-                        key={id}
-                        href="/ranking"
-                        className="inline-flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                      >
-                        <PlayerAvatar
-                          name={team.name}
-                          avatarUrl={team.avatar_url}
-                          size="sm"
-                        />
-                        <span>{team.name}</span>
-                        {isCaptain && (
-                          <Badge
-                            variant="secondary"
-                            className="gap-0.5 px-1.5 text-[10px]"
-                          >
-                            <Crown className="size-2.5 text-amber-400" />
-                            Capitão
-                          </Badge>
-                        )}
-                      </Link>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Ainda não participa de nenhuma equipe.{" "}
-                  <Link
-                    href="/ranking"
-                    className="font-medium text-primary hover:underline"
-                  >
-                    Explorar equipes e ranking LABG
-                  </Link>
-                </p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card de Posição no Ranking Anual LABG */}
-        <Card className="flex flex-col justify-between border-amber-500/30 bg-gradient-to-b from-amber-500/10 via-card to-card">
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-base font-bold">
-                <Trophy className="size-5 text-amber-400" />
-                Ranking LABG {currentYear}
-              </CardTitle>
-              <Badge
-                variant="outline"
-                className="border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200"
               >
-                Temporada
-              </Badge>
+                <HeartHandshake className="size-3.5 text-primary" />
+                Matches
+              </Link>
+              <Link
+                href="/partidas"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "gap-1.5"
+                )}
+              >
+                <Timer className="size-3.5 text-amber-500" />
+                Partidas
+              </Link>
             </div>
-          </CardHeader>
+          </div>
 
-          <CardContent className="flex flex-1 flex-col justify-between gap-4 pt-2">
-            {annualRanking ? (
-              <div className="space-y-4">
-                <div className="flex items-baseline justify-between rounded-xl border border-amber-500/25 bg-background/60 p-4 shadow-2xs">
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">
-                      Posição Geral
-                    </p>
-                    <p className="text-3xl font-extrabold tracking-tight text-primary">
-                      #{annualRanking.rank_position}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      Total de Pontos
-                    </p>
-                    <p className="text-2xl font-bold text-amber-400">
-                      {annualRanking.total_points}{" "}
-                      <span className="text-xs font-medium text-muted-foreground">
-                        pts
-                      </span>
-                    </p>
-                  </div>
-                </div>
+          {needsMatchSetup && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+              <span>
+                Marque seus horários e gostos para receber melhores Matches.
+              </span>
+              <EditProfileDialog
+                profile={profile}
+                defaultAddress={defaultAddress}
+                triggerLabel="Completar"
+                triggerVariant="outline"
+              />
+            </div>
+          )}
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-lg border border-border bg-muted/30 p-3">
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Award className="size-3.5 text-amber-400" />
-                      Vitórias (1º lugar)
-                    </div>
-                    <p className="mt-1 text-lg font-bold text-foreground">
-                      {annualRanking.wins}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-border bg-muted/30 p-3">
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Trophy className="size-3.5 text-primary" />
-                      Torneios jogados
-                    </div>
-                    <p className="mt-1 text-lg font-bold text-foreground">
-                      {annualRanking.competitions_played}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background/40 px-4 py-8 text-center">
-                <Trophy className="mb-2 size-8 text-muted-foreground/60" />
-                <p className="text-sm font-semibold text-foreground">
-                  Sem pontuação em {currentYear}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Participe das etapas da Liga Amazonense de Board Game (LABG)
-                  para pontuar no ranking!
-                </p>
-              </div>
-            )}
-
+          {/* 4 Números Rápidos */}
+          <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4">
+            <button
+              type="button"
+              onClick={() => setActiveSection("ludoteca")}
+              className="rounded-xl border border-border bg-muted/30 px-3 py-2 text-left transition-colors hover:border-primary/40"
+            >
+              <p className="text-[11px] text-muted-foreground">Coleção</p>
+              <p className="text-base font-bold text-foreground">
+                {ownedCount}{" "}
+                <span className="text-xs font-normal text-muted-foreground">
+                  jogos
+                </span>
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSection("partidas")}
+              className="rounded-xl border border-border bg-muted/30 px-3 py-2 text-left transition-colors hover:border-primary/40"
+            >
+              <p className="text-[11px] text-muted-foreground">Partidas</p>
+              <p className="text-base font-bold text-foreground">
+                {playStats.totalPlays}
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSection("partidas")}
+              className="rounded-xl border border-border bg-muted/30 px-3 py-2 text-left transition-colors hover:border-primary/40"
+            >
+              <p className="text-[11px] text-muted-foreground">Tempo Jogado</p>
+              <p className="text-base font-bold text-primary">
+                {playStats.totalSeconds > 0
+                  ? formatDurationHuman(playStats.totalSeconds)
+                  : "0 min"}
+              </p>
+            </button>
             <Link
               href="/ranking"
-              className={cn(
-                buttonVariants({ variant: "outline", size: "sm" }),
-                "w-full justify-center gap-1.5"
-              )}
+              className="rounded-xl border border-border bg-muted/30 px-3 py-2 text-left transition-colors hover:border-amber-500/40"
             >
-              <Trophy className="size-3.5 text-amber-400" />
-              Ver Ranking LABG Completo
+              <p className="text-[11px] text-muted-foreground">
+                Ranking LABG {currentYear}
+              </p>
+              <p className="text-base font-bold text-amber-600 dark:text-amber-400">
+                {annualRanking ? `#${annualRanking.rank_position}` : "—"}
+              </p>
             </Link>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Edição direta na página para o próprio jogador */}
-      {isOwnProfile && (
-        <InlineProfileEditor
-          profile={profile}
-          defaultAddress={defaultAddress}
-          defaultOpen={isProfileIncomplete}
-        />
-      )}
-
-      {/* Seção Destacada: Jogos Favoritos */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="flex size-8 items-center justify-center rounded-lg border border-rose-500/35 bg-rose-500/15 text-rose-700 dark:text-rose-300">
-              <Heart className="size-4 fill-current" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold tracking-tight text-foreground">
-                Jogos Favoritos em Destaque
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Os títulos que mais representam o gosto de{" "}
-                {isOwnProfile ? "você" : displayName} na mesa.
-              </p>
-            </div>
           </div>
-        </div>
-
-        {favoriteItems.length > 0 ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {favoriteItems.map((item) => {
-              const game = item.game;
-              if (!game) return null;
-              return (
-                <Card
-                  key={`fav-${item.id}`}
-                  className="border-rose-500/25 bg-gradient-to-br from-rose-500/10 via-card to-card transition-colors hover:border-rose-500/45"
-                >
-                  <CardContent className="flex items-center gap-3 p-3.5">
-                    <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/60 p-0.5">
-                      {game.cover_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={game.cover_url}
-                          alt={game.title}
-                          className="size-full object-contain"
-                        />
-                      ) : (
-                        <Dice5 className="size-6 text-rose-700 dark:text-rose-300" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground">
-                        {game.title}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                        {(game.min_players || game.max_players) && (
-                          <span className="inline-flex items-center gap-0.5">
-                            <Users className="size-3" />
-                            {game.min_players ?? "?"}–{game.max_players ?? "?"}
-                          </span>
-                        )}
-                        {game.playtime_minutes && (
-                          <span className="inline-flex items-center gap-0.5">
-                            <Clock className="size-3" />
-                            {game.playtime_minutes}m
-                          </span>
-                        )}
-                        {game.weight && (
-                          <span className="inline-flex items-center gap-0.5">
-                            <Scale className="size-3" />
-                            {Number(game.weight).toFixed(1)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        ) : (
-          <Card className="border-dashed bg-card/60">
-            <CardContent className="flex flex-col items-center justify-center gap-1 py-6 text-center">
-              <Heart className="size-5 text-rose-400/70" />
-              <p className="text-sm font-medium text-foreground">
-                {isOwnProfile
-                  ? "Você ainda não destacou nenhum jogo favorito"
-                  : "Este jogador ainda não destacou seus jogos favoritos"}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {isOwnProfile
-                  ? "Use a barra abaixo para adicionar um jogo diretamente em Favorito ou clique no coração em qualquer jogo da sua ludoteca."
-                  : "Quando ele marcar favoritos na ludoteca, aparecerão aqui."}
-              </p>
-            </CardContent>
-          </Card>
-        )}
-      </section>
-
-      {/* Resumo do Diário de Partidas & Tempo Jogado */}
-      <Card className="border-primary/20 bg-card">
-        <CardContent className="flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/15 text-primary">
-              <Timer className="size-5" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-foreground">
-                Diário de Partidas &amp; Tempo de Jogo
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                <strong className="text-foreground">
-                  {playStats.totalPlays}
-                </strong>{" "}
-                {playStats.totalPlays === 1 ? "partida" : "partidas"} •{" "}
-                <strong className="text-primary">
-                  {playStats.totalSeconds > 0
-                    ? formatDurationHuman(playStats.totalSeconds)
-                    : "0 min"}
-                </strong>{" "}
-                jogados •{" "}
-                <strong className="text-foreground">
-                  {playStats.distinctGames}
-                </strong>{" "}
-                {playStats.distinctGames === 1 ? "jogo" : "jogos"} •{" "}
-                <strong className="text-amber-600 dark:text-amber-400">
-                  {playStats.wins}
-                </strong>{" "}
-                {playStats.wins === 1 ? "vitória" : "vitórias"}
-              </p>
-            </div>
-          </div>
-
-          <Link
-            href="/partidas"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "gap-1.5 self-start sm:self-auto"
-            )}
-          >
-            <Timer className="size-4 text-primary" />
-            {isOwnProfile ? "Cronometrar / Registrar Partida" : "Ver Partidas"}
-          </Link>
         </CardContent>
       </Card>
 
-      {isOwnProfile && (
-        <Card className="border-amber-500/30 bg-gradient-to-r from-primary/5 via-card to-amber-500/5">
-          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300">
-                <HeartHandshake className="size-5" />
-              </div>
-              <div>
-                <h2 className="text-sm font-bold text-foreground">
-                  Match de Jogadores em Manaus
+      {/* Abas Limpas do Perfil */}
+      <Tabs
+        value={activeSection}
+        onValueChange={(val) => {
+          if (val === "sobre" || val === "ludoteca" || val === "partidas") {
+            setActiveSection(val);
+          }
+        }}
+      >
+        <TabsList className="grid w-full grid-cols-3 sm:w-auto sm:inline-grid">
+          <TabsTrigger value="sobre" className="text-xs sm:text-sm">
+            Perfil
+          </TabsTrigger>
+          <TabsTrigger value="ludoteca" className="gap-1.5 text-xs sm:text-sm">
+            Ludoteca
+            <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+              {userGames.length}
+            </Badge>
+          </TabsTrigger>
+          <TabsTrigger value="partidas" className="gap-1.5 text-xs sm:text-sm">
+            Partidas
+            <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+              {playStats.totalPlays}
+            </Badge>
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Aba 1: Horários, Preferências e História */}
+        <TabsContent value="sobre" className="mt-4 space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* Horários & Dias */}
+            <Card>
+              <CardContent className="space-y-3 p-4">
+                <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  <CalendarClock className="size-3.5 text-primary" />
+                  Horários Disponíveis
+                </div>
+
+                {availabilityDays.length > 0 ||
+                availabilityPeriods.length > 0 ? (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      {availabilityDays.map((day) => (
+                        <Badge
+                          key={day}
+                          variant="outline"
+                          className="border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        >
+                          {day}
+                        </Badge>
+                      ))}
+                      {availabilityPeriods.map((period) => (
+                        <Badge
+                          key={period}
+                          variant="outline"
+                          className="border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                        >
+                          {period}
+                        </Badge>
+                      ))}
+                    </div>
+                    {profile.availability_notes && (
+                      <p className="text-xs text-muted-foreground">
+                        {profile.availability_notes}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Nenhum horário selecionado ainda.
+                  </p>
+                )}
+
+                {isOwnProfile && defaultAddress && (
+                  <div className="flex items-center gap-1.5 border-t border-border pt-2.5 text-[11px] text-muted-foreground">
+                    <Lock className="size-3 shrink-0 text-amber-500" />
+                    <span>Endereço salvo para criar mesas (privado)</span>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Temáticas & Mecânicas */}
+            <Card>
+              <CardContent className="space-y-3 p-4">
+                <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  <Dices className="size-3.5 text-amber-500" />
+                  Gostos &amp; Estilo
+                </div>
+
+                {favoriteStyles.length > 0 || favoriteMechanics.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {Array.from(
+                      new Set([...favoriteStyles, ...favoriteMechanics])
+                    ).map((item) => (
+                      <Badge
+                        key={item}
+                        variant={
+                          item === VERSATILE_PREFERENCE
+                            ? "default"
+                            : "secondary"
+                        }
+                        className={cn(
+                          "text-xs font-medium",
+                          item === VERSATILE_PREFERENCE &&
+                            "bg-emerald-600 text-white"
+                        )}
+                      >
+                        {item}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Nenhuma temática ou mecânica selecionada.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Bio / História (exibida apenas se preenchida) */}
+          {(profile.bio || profile.boardgame_story) && (
+            <Card>
+              <CardContent className="space-y-2.5 p-4">
+                <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  <BookOpen className="size-3.5 text-amber-500" />
+                  Sobre
+                </div>
+                {profile.bio && (
+                  <p className="text-sm text-foreground/90">{profile.bio}</p>
+                )}
+                {profile.boardgame_story && (
+                  <p className="whitespace-pre-line text-sm text-muted-foreground">
+                    {profile.boardgame_story}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Favoritos em Destaque (exibido apenas se houver) */}
+          {favoriteItems.length > 0 && (
+            <Card>
+              <CardContent className="space-y-3 p-4">
+                <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  <Heart className="size-3.5 fill-rose-500 text-rose-500" />
+                  Jogos Favoritos
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                  {favoriteItems.map((item) => {
+                    const game = item.game;
+                    if (!game) return null;
+                    return (
+                      <div
+                        key={`fav-${item.id}`}
+                        className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/25 p-2.5"
+                      >
+                        <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/60 p-0.5">
+                          {game.cover_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={game.cover_url}
+                              alt={game.title}
+                              className="size-full object-contain"
+                            />
+                          ) : (
+                            <Dice5 className="size-5 text-rose-500" />
+                          )}
+                        </div>
+                        <p className="line-clamp-2 text-xs font-bold text-foreground">
+                          {game.title}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Equipes & LABG (compacto) */}
+          {(teams.length > 0 || annualRanking) && (
+            <Card>
+              <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-2">
+                  {annualRanking && (
+                    <Badge
+                      variant="outline"
+                      className="gap-1.5 border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+                    >
+                      <Trophy className="size-3.5 text-amber-500" />
+                      #{annualRanking.rank_position} LABG ({annualRanking.total_points}{" "}
+                      pts)
+                    </Badge>
+                  )}
+                  {teams.map(({ id, team }) => (
+                    <Link
+                      key={id}
+                      href="/ranking"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted"
+                    >
+                      <Users className="size-3 text-primary" />
+                      {team.name}
+                      {team.captain_id === profile.id && (
+                        <Crown className="size-3 text-amber-500" />
+                      )}
+                    </Link>
+                  ))}
+                </div>
+                <Link
+                  href="/ranking"
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  Ver Ranking LABG →
+                </Link>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        {/* Aba 2: Ludoteca */}
+        <TabsContent value="ludoteca" className="mt-4">
+          <LudotecaTabs userGames={userGames} isOwnProfile={isOwnProfile} />
+        </TabsContent>
+
+        {/* Aba 3: Partidas */}
+        <TabsContent value="partidas" className="mt-4">
+          <Card>
+            <CardContent className="flex flex-col gap-4 py-6 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <h2 className="text-base font-bold text-foreground">
+                  Histórico &amp; Cronômetro de Partidas
                 </h2>
-                <p className="text-xs text-muted-foreground">
-                  Veja quem tem os mesmos horários disponíveis, temáticas/mecânicas
-                  parecidas (ou perfil Versátil) e jogos em comum com você.
+                <p className="text-xs text-muted-foreground sm:text-sm">
+                  {playStats.totalPlays} partida(s) •{" "}
+                  {playStats.totalSeconds > 0
+                    ? formatDurationHuman(playStats.totalSeconds)
+                    : "0 min"}{" "}
+                  na mesa • {playStats.wins} vitória(s)
                 </p>
               </div>
-            </div>
-
-            <Link
-              href="/match"
-              className={cn(
-                buttonVariants({ variant: "default", size: "sm" }),
-                "gap-1.5 self-start sm:self-auto"
-              )}
-            >
-              <HeartHandshake className="size-4" />
-              Ver Meus Matches
-            </Link>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Ludoteca Interativa em 4 Abas */}
-      <LudotecaTabs userGames={userGames} isOwnProfile={isOwnProfile} />
+              <Link
+                href="/partidas"
+                className={cn(
+                  buttonVariants({ variant: "default", size: "sm" }),
+                  "gap-1.5 self-start sm:self-auto"
+                )}
+              >
+                <Timer className="size-4" />
+                {isOwnProfile ? "Abrir Cronômetro / Registrar" : "Ver Partidas"}
+              </Link>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

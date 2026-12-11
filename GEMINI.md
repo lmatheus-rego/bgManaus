@@ -47,7 +47,7 @@ bgManaus/
 │   ├── auth/                        # GoogleAuthButton (OAuth Google para login e cadastro)
 │   ├── layout/                      # AppShell (Portal Ludopedia, apelido+avatar, ThemeToggle, NotificationBell), BrandLogo, ThemeProvider, NavigationProgress, PlayerAvatar
 │   ├── games/                       # GameSearchCombobox (Portal body + auto-persistência + modal manual BG/RPG)
-│   ├── home/                        # HomeHeroCarousel (criar/entrar em mesas + eventos), HomeTablesSection (assentos) e HomeRankingCard (LABG)
+│   ├── home/                        # HomeHeroCarousel, HomeMatchesSection (matches ordenados), HomeTablesSection e HomeRankingCard (LABG)
 │   ├── mesas/                       # Mesas (BG/RPG, jogo em aberto), TableSeatingDiagram e chat realtime
 │   ├── match/                       # PlayerMatchHub (match por horários, temáticas/mecânicas Versátil e jogos)
 │   ├── partidas/                    # PartidasHub (cronômetro ao vivo estilo Ludohall + diário) e FloatingTimerBar
@@ -72,7 +72,7 @@ bgManaus/
 │   ├── layout.tsx                   # RootLayout PT-BR + ThemeProvider (claro padrão) + NavigationProgress + Toaster
 │   ├── auth/callback/route.ts       # OAuth / PKCE callback com auto-heal de perfil
 │   ├── api/
-│   │   └── games/search/route.ts    # Cache local + catálogo embutido + api.theboardgamedb.com/v1/search
+│   │   └── games/search/route.ts    # Exclusivo Ludopedia (com LUDOPEDIA_ACCESS_TOKEN) ou fallback BGDB/seed deduplicado
 │   ├── (auth)/                      # /login, /cadastro (Email + Google)
 │   └── (app)/
 │       ├── layout.tsx               # AppShell com getCurrentUserAndProfile()

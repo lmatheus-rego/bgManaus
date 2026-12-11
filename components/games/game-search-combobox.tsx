@@ -136,7 +136,21 @@ export function GameSearchCombobox({
         );
         if (!res.ok) throw new Error("Falha ao buscar jogos");
         const json = (await res.json()) as { games?: Game[] };
-        setResults(json.games ?? []);
+        const incoming = json.games ?? [];
+        const seen = new Set<string>();
+        const unique = incoming.filter((g) => {
+          const key = g.title
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase()
+            .replace(/\([^)]*\)/g, "")
+            .replace(/[^a-z0-9]+/g, " ")
+            .trim();
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+        setResults(unique);
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
           setHasError(true);

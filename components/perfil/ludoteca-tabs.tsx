@@ -443,17 +443,12 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-foreground">
-            Ludoteca
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {isOwnProfile
-              ? "Gerencie sua coleção, lista de desejos, favoritos e anúncios ativos no bazar."
-              : "Jogos da coleção, lista de desejos, favoritos e anúncios disponíveis."}
-          </p>
-        </div>
+      <div className="flex flex-col gap-1">
+        <p className="text-xs text-muted-foreground">
+          {isOwnProfile
+            ? "Adicione ou gerencie sua coleção, quero jogar, favoritos e anúncios."
+            : "Coleção, lista de desejos, favoritos e anúncios."}
+        </p>
       </div>
 
       {/* Campo rápido de busca e adição (somente dono do perfil) */}

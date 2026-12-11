@@ -15,6 +15,59 @@ function normalizeText(value: string): string {
     .trim();
 }
 
+function canonicalGameKey(value: string): string {
+  return normalizeText(value)
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/[:\-–]\s*(o jogo|the game|edicao .*|edition.*)$/i, " ")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function gameRichnessScore(game: Game): number {
+  let score = 0;
+  if (game.source === "ludopedia") score += 40;
+  else if (game.source === "bgdb") score += 15;
+  if (!game.id.startsWith("pending:")) score += 10;
+  if (game.cover_url) score += 8;
+  if (game.min_players && game.max_players) score += 3;
+  if (game.playtime_minutes) score += 2;
+  if (game.weight) score += 1;
+  return score;
+}
+
+function dedupeGames(list: Game[]): Game[] {
+  const bestByKey = new Map<string, Game>();
+  const orderedKeys: string[] = [];
+
+  for (const game of list) {
+    const key =
+      canonicalGameKey(game.title) ||
+      canonicalGameKey(game.original_title ?? "") ||
+      game.external_id ||
+      game.id;
+
+    const existing = bestByKey.get(key);
+    if (!existing) {
+      bestByKey.set(key, game);
+      orderedKeys.push(key);
+    } else if (gameRichnessScore(game) > gameRichnessScore(existing)) {
+      bestByKey.set(key, game);
+    }
+  }
+
+  const seenIds = new Set<string>();
+  const finalGames: Game[] = [];
+  for (const key of orderedKeys) {
+    const chosen = bestByKey.get(key);
+    if (!chosen || seenIds.has(chosen.id)) continue;
+    seenIds.add(chosen.id);
+    finalGames.push(chosen);
+  }
+
+  return finalGames;
+}
+
 function normalizeNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) {
     return value;
@@ -91,14 +144,14 @@ async function fetchFromLudopedia(
   try {
     const url = new URL("https://ludopedia.com.br/api/v1/jogos");
     url.searchParams.set("search", query);
-    url.searchParams.set("rows", "10");
+    url.searchParams.set("rows", "15");
 
     const response = await fetch(url.toString(), {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
       },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(5500),
       cache: "no-store",
     });
 
@@ -151,7 +204,7 @@ async function fetchFromBoardGameDB(query: string): Promise<GameInsert[]> {
         Accept: "application/json",
         "User-Agent": "MesaAbertaManaus/1.0",
       },
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(5500),
       cache: "no-store",
     });
 
@@ -236,32 +289,40 @@ async function fetchFromBoardGameDB(query: string): Promise<GameInsert[]> {
   }
 }
 
-function mergeGameResults(base: Game[], incoming: Game[]): Game[] {
-  const seenIds = new Set(base.map((g) => g.id));
-  const seenExternal = new Set(
-    base.map((g) => g.external_id).filter(Boolean) as string[]
+async function persistCandidates(
+  candidates: GameInsert[],
+  writer: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>
+): Promise<Game[]> {
+  if (candidates.length === 0) return [];
+
+  const dedupedExternal = Array.from(
+    new Map(
+      candidates
+        .filter((g) => g.external_id)
+        .map((g) => [g.external_id as string, g])
+    ).values()
   );
-  const seenTitles = new Set(base.map((g) => normalizeText(g.title)));
 
-  const merged = [...base];
-  for (const item of incoming) {
-    const ext = item.external_id;
-    const normTitle = normalizeText(item.title);
-    if (seenIds.has(item.id)) continue;
-    if (ext && seenExternal.has(ext)) continue;
-    if (seenTitles.has(normTitle)) continue;
+  if (dedupedExternal.length === 0) return [];
 
-    seenIds.add(item.id);
-    if (ext) seenExternal.add(ext);
-    seenTitles.add(normTitle);
-    merged.push(item);
+  if (writer) {
+    const { data: upserted } = await writer
+      .from("games")
+      .upsert(dedupedExternal, { onConflict: "external_id" })
+      .select("*");
+
+    if (upserted && upserted.length > 0) {
+      return upserted;
+    }
   }
-  return merged;
+
+  return dedupedExternal.map(toPendingGame);
 }
 
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get("q")?.trim() ?? "";
   const normalizedQuery = normalizeText(query);
+  const ludopediaToken = process.env.LUDOPEDIA_ACCESS_TOKEN?.trim() || null;
 
   const builtInMatches: GameInsert[] =
     query.length < 2
@@ -285,31 +346,83 @@ export async function GET(request: NextRequest) {
   );
 
   if (!hasSupabase) {
+    if (ludopediaToken && query.length >= 2) {
+      const ludoGames = await fetchFromLudopedia(query, ludopediaToken);
+      return NextResponse.json({
+        games: dedupeGames(ludoGames.map(toPendingGame)).slice(0, 15),
+      });
+    }
     return NextResponse.json({
-      games: builtInMatches.slice(0, 15).map(toPendingGame),
+      games: dedupeGames(builtInMatches.map(toPendingGame)).slice(0, 15),
     });
   }
 
   try {
     const supabase = await createClient();
+    const admin = createAdminClient();
+    const writer = admin ?? supabase;
 
-    // 1. Sugestões iniciais quando o usuário ainda não digitou >= 2 caracteres
+    // -------------------------------------------------------------------------
+    // MODO EXCLUSIVO LUDOPEDIA (quando LUDOPEDIA_ACCESS_TOKEN está configurado)
+    // -------------------------------------------------------------------------
+    if (ludopediaToken) {
+      if (query.length < 2) {
+        const { data: ludoCached } = await supabase
+          .from("games")
+          .select("*")
+          .eq("source", "ludopedia")
+          .order("created_at", { ascending: false })
+          .limit(15);
+
+        const initial =
+          ludoCached && ludoCached.length > 0
+            ? ludoCached
+            : builtInMatches.map(toPendingGame);
+        return NextResponse.json({ games: dedupeGames(initial).slice(0, 12) });
+      }
+
+      const ludoGames = await fetchFromLudopedia(query, ludopediaToken);
+      if (ludoGames.length > 0) {
+        const saved = await persistCandidates(ludoGames, writer);
+        return NextResponse.json({ games: dedupeGames(saved).slice(0, 15) });
+      }
+
+      // Fallback apenas no cache ludopedia do banco se a API falhar
+      const safePattern = query.replace(/[%_,()]/g, " ").trim();
+      const { data: cachedMatches } = safePattern
+        ? await supabase
+            .from("games")
+            .select("*")
+            .eq("source", "ludopedia")
+            .or(
+              `title.ilike.%${safePattern}%,original_title.ilike.%${safePattern}%`
+            )
+            .order("title", { ascending: true })
+            .limit(15)
+        : { data: [] as Game[] };
+
+      return NextResponse.json({
+        games: dedupeGames(cachedMatches ?? []).slice(0, 15),
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // MODO FALLBACK DEDUPLICADO (quando LUDOPEDIA_ACCESS_TOKEN não foi definido)
+    // -------------------------------------------------------------------------
     if (query.length < 2) {
       const { data: popularGames } = await supabase
         .from("games")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(12);
+        .limit(20);
 
-      const dbList = popularGames ?? [];
-      const combined = mergeGameResults(
-        dbList,
-        builtInMatches.map(toPendingGame)
-      );
+      const combined = dedupeGames([
+        ...(popularGames ?? []),
+        ...builtInMatches.map(toPendingGame),
+      ]);
       return NextResponse.json({ games: combined.slice(0, 12) });
     }
 
-    // 2. Busca no banco Supabase
     const safePattern = query.replace(/[%_,()]/g, " ").trim();
     const { data: localGames } = safePattern
       ? await supabase
@@ -319,65 +432,19 @@ export async function GET(request: NextRequest) {
             `title.ilike.%${safePattern}%,original_title.ilike.%${safePattern}%`
           )
           .order("title", { ascending: true })
-          .limit(15)
+          .limit(20)
       : { data: [] as Game[] };
 
-    let results: Game[] = [...(localGames ?? [])];
+    const bgdbGames = await fetchFromBoardGameDB(query);
+    const candidatesToPersist =
+      bgdbGames.length > 0 ? bgdbGames : builtInMatches;
+    const persisted = await persistCandidates(candidatesToPersist, writer);
 
-    // 3. Coleta candidatos do catálogo embutido + APIs externas (Ludopedia / BGDB)
-    const candidateInserts: GameInsert[] = [...builtInMatches];
-
-    if (results.length + candidateInserts.length < 8) {
-      const ludopediaToken = process.env.LUDOPEDIA_ACCESS_TOKEN?.trim();
-      if (ludopediaToken) {
-        const ludoGames = await fetchFromLudopedia(query, ludopediaToken);
-        candidateInserts.push(...ludoGames);
-      }
-      const bgdbGames = await fetchFromBoardGameDB(query);
-      candidateInserts.push(...bgdbGames);
-    } else if (results.length < 5) {
-      const bgdbGames = await fetchFromBoardGameDB(query);
-      candidateInserts.push(...bgdbGames);
-    }
-
-    // 4. Tenta persistir candidatos no Supabase (admin ou usuário logado);
-    //    se o banco rejeitar (ex.: visitante anônimo), ainda retorna como pending!
-    if (candidateInserts.length > 0) {
-      const dedupedExternal = Array.from(
-        new Map(
-          candidateInserts
-            .filter((g) => g.external_id)
-            .map((g) => [g.external_id as string, g])
-        ).values()
-      );
-
-      let persistedGames: Game[] = [];
-      const admin = createAdminClient();
-      const writer = admin ?? supabase;
-
-      if (dedupedExternal.length > 0) {
-        const { data: upserted } = await writer
-          .from("games")
-          .upsert(dedupedExternal, { onConflict: "external_id" })
-          .select("*");
-
-        if (upserted && upserted.length > 0) {
-          persistedGames = upserted;
-        }
-      }
-
-      results = mergeGameResults(
-        results,
-        persistedGames.length > 0
-          ? persistedGames
-          : dedupedExternal.map(toPendingGame)
-      );
-    }
-
-    return NextResponse.json({ games: results.slice(0, 15) });
+    const deduplicated = dedupeGames([...(localGames ?? []), ...persisted]);
+    return NextResponse.json({ games: deduplicated.slice(0, 15) });
   } catch {
     return NextResponse.json({
-      games: builtInMatches.slice(0, 15).map(toPendingGame),
+      games: dedupeGames(builtInMatches.map(toPendingGame)).slice(0, 15),
     });
   }
 }

@@ -235,25 +235,23 @@ export function PlayerMatchHub({
   return (
     <div className="space-y-6">
       {/* Cabeçalho */}
-      <div className="bg-encontro-aguas relative overflow-hidden rounded-2xl border border-primary/30 p-5 text-white shadow-md sm:p-6">
+      <div className="bg-encontro-aguas relative overflow-hidden rounded-2xl border border-primary/30 p-4 text-white shadow-md sm:p-5">
         <div
           aria-hidden="true"
           className="bg-marajoara-subtle pointer-events-none absolute inset-0 opacity-90"
         />
-        <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2">
+        <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
               <HeartHandshake className="size-3.5" />
-              Match de Jogadores • Manaus/AM
+              Match de Jogadores
             </span>
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Encontre sua galera ideal para jogar na mesa.
+            <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
+              Jogadores compatíveis em Manaus
             </h1>
-            <p className="max-w-2xl text-xs leading-relaxed text-emerald-100/90 sm:text-sm">
-              Comparamos seus dias e turnos disponíveis, suas temáticas e
-              mecânicas favoritas (incluindo quem é{" "}
-              <strong>Versátil</strong>) e os jogos da sua ludoteca para mostrar
-              quem combina com você em Manaus.
+            <p className="max-w-xl text-xs text-emerald-100/90 sm:text-sm">
+              Ordenados por horários disponíveis, temáticas/mecânicas (ou{" "}
+              <strong>Versátil</strong>) e jogos em comum.
             </p>
           </div>
 

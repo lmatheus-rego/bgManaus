@@ -1,16 +1,14 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  CalendarDays,
   Dice5,
-  HeartHandshake,
   MapPin,
   PlusCircle,
   ShoppingBag,
   Store,
-  Users,
 } from "lucide-react";
 import { HomeHeroCarousel } from "@/components/home/home-hero-carousel";
+import { HomeMatchesSection } from "@/components/home/home-matches-section";
 import { HomeRankingCard } from "@/components/home/home-ranking-card";
 import { HomeTablesSection } from "@/components/home/home-tables-section";
 import type { HomeRankingPlayer, HomeTableItem } from "@/components/home/types";
@@ -26,8 +24,15 @@ import {
   LISTING_TYPE_LABELS,
   MONTHS_PT,
 } from "@/lib/constants/manaus";
+import { getCurrentUserAndProfile } from "@/lib/supabase/profile";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
+import {
+  rankPlayerMatches,
+  type MatchGameItem,
+  type MatchPlayerInput,
+  type PlayerMatchResult,
+} from "@/lib/utils/player-match";
 import type {
   AnnualIndividualRanking,
   CommunityEvent,
@@ -35,6 +40,7 @@ import type {
   ListingType,
   MonthlyIndividualRanking,
   ParticipantStatus,
+  Profile,
   Venue,
 } from "@/types/database";
 
@@ -164,11 +170,26 @@ function sortTablesUpcomingFirst(tables: GameTableSafe[]): GameTableSafe[] {
   return [...upcoming, ...recent];
 }
 
+interface UserGameMatchRow {
+  user_id: string;
+  is_owned: boolean;
+  want_to_play: boolean;
+  is_favorite: boolean;
+  game: {
+    id: string;
+    title: string;
+    cover_url: string | null;
+  } | null;
+}
+
 async function loadPortalHomeData() {
   const { year: currentYear, month: currentMonth } =
     getManausCurrentYearMonth();
 
   const emptyState = {
+    isAuthenticated: false,
+    needsProfileSetup: false,
+    homeMatches: [] as PlayerMatchResult[],
     upcomingEvents: [] as CommunityEvent[],
     tables: [] as HomeTableItem[],
     monthlyTop5: [] as HomeRankingPlayer[],
@@ -189,7 +210,10 @@ async function loadPortalHomeData() {
   }
 
   try {
-    const supabase = await createClient();
+    const [{ profile: currentProfile }, supabase] = await Promise.all([
+      getCurrentUserAndProfile(),
+      createClient(),
+    ]);
     const nowIso = new Date().toISOString();
 
     const [
@@ -199,6 +223,8 @@ async function loadPortalHomeData() {
       annualRankingRes,
       bazarRes,
       venuesRes,
+      matchProfilesRes,
+      matchGamesRes,
     ] = await Promise.all([
       supabase
         .from("events")
@@ -233,6 +259,22 @@ async function loadPortalHomeData() {
         .select("*")
         .eq("status", "approved")
         .order("created_at", { ascending: false }),
+      currentProfile
+        ? supabase
+            .from("profiles")
+            .select("*")
+            .neq("id", currentProfile.id)
+            .order("created_at", { ascending: false })
+            .limit(120)
+        : Promise.resolve({ data: [] as Profile[] }),
+      currentProfile
+        ? supabase
+            .from("user_games")
+            .select(
+              "user_id, is_owned, want_to_play, is_favorite, game:games(id, title, cover_url)"
+            )
+            .limit(2000)
+        : Promise.resolve({ data: [] as UserGameMatchRow[] }),
     ]);
 
     const rawTables = sortTablesUpcomingFirst(tablesList);
@@ -377,7 +419,47 @@ async function loadPortalHomeData() {
     const allEvents = (eventsRes.data ?? []) as CommunityEvent[];
     const allApprovedVenues = (venuesRes.data ?? []) as Venue[];
 
+    let homeMatches: PlayerMatchResult[] = [];
+    let needsProfileSetup = false;
+
+    if (currentProfile) {
+      const gamesByUser = new Map<string, MatchGameItem[]>();
+      for (const row of (matchGamesRes.data ?? []) as unknown as UserGameMatchRow[]) {
+        if (!row.game) continue;
+        const list = gamesByUser.get(row.user_id) ?? [];
+        list.push({
+          gameId: row.game.id,
+          title: row.game.title,
+          coverUrl: row.game.cover_url,
+          isOwned: row.is_owned,
+          wantToPlay: row.want_to_play,
+          isFavorite: row.is_favorite,
+        });
+        gamesByUser.set(row.user_id, list);
+      }
+
+      const meInput: MatchPlayerInput = {
+        profile: currentProfile,
+        games: gamesByUser.get(currentProfile.id) ?? [],
+      };
+      const candInputs: MatchPlayerInput[] = (
+        (matchProfilesRes.data ?? []) as Profile[]
+      ).map((p) => ({
+        profile: p,
+        games: gamesByUser.get(p.id) ?? [],
+      }));
+
+      homeMatches = rankPlayerMatches(meInput, candInputs).slice(0, 8);
+      needsProfileSetup =
+        (currentProfile.availability_days ?? []).length === 0 ||
+        ((currentProfile.favorite_styles ?? []).length === 0 &&
+          (currentProfile.favorite_mechanics ?? []).length === 0);
+    }
+
     return {
+      isAuthenticated: Boolean(currentProfile),
+      needsProfileSetup,
+      homeMatches,
       upcomingEvents: allEvents,
       tables: enrichedTables.slice(0, 4),
       monthlyTop5,
@@ -394,6 +476,9 @@ async function loadPortalHomeData() {
 
 export default async function DashboardHomePage() {
   const {
+    isAuthenticated,
+    needsProfileSetup,
+    homeMatches,
     upcomingEvents,
     tables,
     monthlyTop5,
@@ -410,94 +495,30 @@ export default async function DashboardHomePage() {
   const highlightedEvents = upcomingEvents.slice(0, 4);
 
   return (
-    <div className="space-y-8">
-      {/* Faixa 1 — Carrossel no Topo: Criar/Entrar em Mesas + Próximos Eventos com Imagem */}
+    <div className="space-y-7">
+      {/* Faixa 1 — Carrossel no Topo */}
       <HomeHeroCarousel events={highlightedEvents} />
 
-      {/* Faixa 2 — Mesas Abertas (8 col) + Ranking LABG & Atalhos (4 col) */}
+      {/* Faixa 2 — Matches de Jogadores (do mais compatível ao menos compatível) */}
+      <HomeMatchesSection
+        isAuthenticated={isAuthenticated}
+        matches={homeMatches}
+        needsProfileSetup={needsProfileSetup}
+      />
+
+      {/* Faixa 3 — Mesas Abertas (8 col) + Ranking LABG (4 col) */}
       <section className="grid gap-6 lg:grid-cols-12 lg:items-start">
         <div className="lg:col-span-8">
           <HomeTablesSection tables={tables} />
         </div>
 
-        <aside className="space-y-4 lg:col-span-4">
+        <aside className="lg:col-span-4">
           <HomeRankingCard
             monthlyTop5={monthlyTop5}
             annualTop5={annualTop5}
             currentMonthLabel={currentMonthLabel}
             currentYear={currentYear}
           />
-
-          {/* Atalhos da Comunidade */}
-          <Card>
-            <CardContent className="space-y-3 pt-4 pb-4">
-              <div>
-                <h3 className="text-sm font-bold text-foreground">
-                  Atalhos da Comunidade
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Board Games &amp; RPG presencial em Manaus.
-                </p>
-              </div>
-
-              <div className="grid gap-2">
-                <Link
-                  href="/mesas/nova"
-                  className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted/60"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Users className="size-4 text-primary" />
-                    Criar Mesa Presencial
-                  </span>
-                  <ArrowRight className="size-4 text-muted-foreground" />
-                </Link>
-
-                <Link
-                  href="/match"
-                  className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-emerald-500/40 hover:bg-muted/60"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <HeartHandshake className="size-4 text-emerald-600 dark:text-emerald-400" />
-                    Match de Jogadores
-                  </span>
-                  <ArrowRight className="size-4 text-muted-foreground" />
-                </Link>
-
-                <Link
-                  href="/bazar"
-                  className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-amber-500/40 hover:bg-muted/60"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <ShoppingBag className="size-4 text-amber-500" />
-                    Anunciar no Bazar
-                  </span>
-                  <ArrowRight className="size-4 text-muted-foreground" />
-                </Link>
-
-                <Link
-                  href="/eventos"
-                  className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-amber-500/40 hover:bg-muted/60"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <CalendarDays className="size-4 text-amber-700 dark:text-amber-300" />
-                    Ver Eventos &amp; Encontrões
-                  </span>
-                  <ArrowRight className="size-4 text-muted-foreground" />
-                </Link>
-
-                <Link
-                  href="/lugares"
-                  className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-sky-500/40 hover:bg-muted/60"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Store className="size-4 text-sky-500" />
-                    Sugerir Lugar em Manaus
-                  </span>
-                  <ArrowRight className="size-4 text-muted-foreground" />
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
         </aside>
       </section>
 

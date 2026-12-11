@@ -119,9 +119,9 @@ export function HomeHeroCarousel({ events }: HomeHeroCarouselProps) {
         className="bg-marajoara-subtle pointer-events-none absolute inset-0 opacity-90"
       />
 
-      <div className="relative z-10 p-5 pb-4 sm:p-6 sm:pb-4">
+      <div className="relative z-10 p-4 pb-3 sm:p-6 sm:pb-4">
         {/* Viewport de altura fixa para evitar qualquer pulo de layout ao trocar de slide */}
-        <div className="relative h-[430px] w-full overflow-hidden sm:h-[310px] lg:h-[268px]">
+        <div className="relative h-[340px] w-full overflow-hidden sm:h-[275px] lg:h-[250px]">
           {/* Slide 0: Comunidade & Mesas */}
           <div
             aria-hidden={safeIndex !== 0}
@@ -132,24 +132,23 @@ export function HomeHeroCarousel({ events }: HomeHeroCarouselProps) {
                 : "z-0 translate-y-2 scale-[0.985] opacity-0 pointer-events-none"
             )}
           >
-            <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/logo-mesa-aberta.png"
                 alt="Mesa Aberta Manaus"
-                className="size-20 shrink-0 object-contain drop-shadow-lg sm:size-24 lg:size-28"
+                className="size-16 shrink-0 object-contain drop-shadow-lg sm:size-24 lg:size-28"
               />
-              <div className="max-w-xl space-y-2">
+              <div className="max-w-xl space-y-1.5">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
                   <Sparkles className="size-3.5" />
-                  Mesa Aberta Manaus • Board Games &amp; RPG
+                  Board Games &amp; RPG em Manaus
                 </div>
-                <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl lg:text-3xl">
-                  Encontre sua próxima mesa de tabuleiro ou RPG em Manaus.
+                <h1 className="text-lg font-extrabold tracking-tight text-white sm:text-2xl lg:text-3xl">
+                  Encontre sua próxima mesa em Manaus.
                 </h1>
                 <p className="text-xs leading-relaxed text-emerald-100/90 sm:text-sm">
-                  Crie partidas no seu bairro, ocupe vagas em mesas abertas,
-                  negocie no Bazar sem frete e acompanhe o ranking oficial da
+                  Crie mesas no seu bairro, dê match por horários e acompanhe a
                   LABG.
                 </p>
               </div>
@@ -319,8 +318,8 @@ export function HomeHeroCarousel({ events }: HomeHeroCarouselProps) {
 
         {/* Controles do Carrossel */}
         {totalSlides > 1 && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-3">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/15 pt-3">
+            <div className="no-scrollbar flex flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto">
               <button
                 type="button"
                 onClick={() => selectSlide(0)}

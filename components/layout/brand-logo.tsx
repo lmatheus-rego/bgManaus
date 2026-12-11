@@ -15,15 +15,15 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const imageSize =
     size === "sm"
-      ? "size-9"
+      ? "size-8 sm:size-9"
       : size === "lg"
-        ? "size-14"
+        ? "size-12 sm:size-14"
         : size === "xl"
-          ? "size-20"
-          : "size-11";
+          ? "size-16 sm:size-20"
+          : "size-9 sm:size-11";
 
   return (
-    <div className={cn("inline-flex items-center gap-2.5", className)}>
+    <div className={cn("inline-flex items-center gap-2 sm:gap-2.5", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/logo-mesa-aberta.png"
@@ -37,17 +37,17 @@ export function BrandLogo({
             className={cn(
               "font-extrabold tracking-tight text-foreground",
               size === "xl"
-                ? "text-xl"
+                ? "text-lg sm:text-xl"
                 : size === "lg"
-                  ? "text-lg"
-                  : "text-base"
+                  ? "text-base sm:text-lg"
+                  : "text-sm sm:text-base"
             )}
           >
             Mesa Aberta{" "}
             <span className="text-primary dark:text-amber-400">Manaus</span>
           </span>
           {showSubtitle && (
-            <span className="text-[11px] font-medium text-muted-foreground">
+            <span className="hidden text-[11px] font-medium text-muted-foreground sm:block">
               Board Games &amp; RPG • LABG
             </span>
           )}

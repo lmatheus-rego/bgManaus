@@ -72,6 +72,7 @@ export function AppShell({
   const router = useRouter();
   const [globalSearch, setGlobalSearch] = useState("");
   const [searchTarget, setSearchTarget] = useState<"mesas" | "bazar">("mesas");
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   const isAdmin = profile?.role === "admin";
   const isStaff =
@@ -90,6 +91,7 @@ export function AppShell({
   function handleGlobalSearch(e: React.FormEvent) {
     e.preventDefault();
     const term = globalSearch.trim();
+    setMobileSearchOpen(false);
     if (!term) {
       router.push(searchTarget === "mesas" ? "/mesas" : "/bazar");
       return;
@@ -105,7 +107,7 @@ export function AppShell({
     <div className="flex min-h-screen flex-col bg-background">
       {/* Header estilo Portal (Ludopedia + Identidade Amazônica) */}
       <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 md:h-16 md:gap-3 lg:px-8">
           <Link
             href="/"
             className="shrink-0 transition-opacity hover:opacity-90"
@@ -156,8 +158,18 @@ export function AppShell({
             </div>
           </form>
 
-          {/* Painel do Jogador Logado: tema + sininho + avatar e apelido */}
-          <div className="flex items-center gap-2">
+          {/* Painel do Jogador Logado: busca mobile + tema + sininho + avatar e apelido */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Abrir busca"
+              onClick={() => setMobileSearchOpen((prev) => !prev)}
+              className="md:hidden"
+            >
+              <Search className="size-4" />
+            </Button>
             <ThemeToggle />
             {isAuthenticated ? (
               <>
@@ -199,7 +211,7 @@ export function AppShell({
                     render={
                       <Button
                         variant="ghost"
-                        className="h-9 gap-2 rounded-full border border-border/80 bg-background/60 pl-1.5 pr-3 hover:bg-muted"
+                        className="h-9 gap-2 rounded-full border border-border/80 bg-background/60 px-1.5 hover:bg-muted sm:pr-3"
                       />
                     }
                   >
@@ -209,7 +221,7 @@ export function AppShell({
                       avatarPreset={profile?.avatar_preset}
                       size="sm"
                     />
-                    <span className="max-w-28 truncate text-xs font-semibold text-foreground sm:text-sm">
+                    <span className="hidden max-w-28 truncate text-xs font-semibold text-foreground sm:inline sm:text-sm">
                       {nickname}
                     </span>
                   </DropdownMenuTrigger>
@@ -228,7 +240,7 @@ export function AppShell({
                       }
                     >
                       <User className="size-4" />
-                      Meu Perfil e Ludoteca
+                      Meu Perfil
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       render={
@@ -236,7 +248,7 @@ export function AppShell({
                       }
                     >
                       <MessageSquare className="size-4" />
-                      Mensagens do Bazar
+                      Mensagens
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       render={
@@ -244,7 +256,35 @@ export function AppShell({
                       }
                     >
                       <MapPin className="size-4" />
-                      Criar Nova Mesa
+                      Criar Mesa
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator className="md:hidden" />
+                    <DropdownMenuItem
+                      className="md:hidden"
+                      render={
+                        <Link href="/ranking" className="cursor-pointer" />
+                      }
+                    >
+                      <Trophy className="size-4" />
+                      Ranking LABG
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="md:hidden"
+                      render={
+                        <Link href="/eventos" className="cursor-pointer" />
+                      }
+                    >
+                      <CalendarDays className="size-4" />
+                      Eventos
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="md:hidden"
+                      render={
+                        <Link href="/lugares" className="cursor-pointer" />
+                      }
+                    >
+                      <Store className="size-4" />
+                      Lugares &amp; Luderias
                     </DropdownMenuItem>
                     {isStaff && (
                       <>
@@ -356,10 +396,54 @@ export function AppShell({
             </span>
           </nav>
         </div>
+
+        {/* Barra de Busca Mobile Expansível */}
+        {mobileSearchOpen && (
+          <form
+            onSubmit={handleGlobalSearch}
+            className="flex items-center gap-1.5 border-t border-border bg-background px-3 py-2 md:hidden"
+          >
+            <Input
+              type="text"
+              value={globalSearch}
+              onChange={(e) => setGlobalSearch(e.target.value)}
+              placeholder="Buscar jogo ou RPG..."
+              autoFocus
+              className="h-9 flex-1 text-sm"
+            />
+            <button
+              type="button"
+              onClick={() => setSearchTarget("mesas")}
+              className={cn(
+                "rounded-lg px-2.5 py-1.5 text-xs font-semibold",
+                searchTarget === "mesas"
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground"
+              )}
+            >
+              Mesas
+            </button>
+            <button
+              type="button"
+              onClick={() => setSearchTarget("bazar")}
+              className={cn(
+                "rounded-lg px-2.5 py-1.5 text-xs font-semibold",
+                searchTarget === "bazar"
+                  ? "bg-amber-500 text-stone-950"
+                  : "bg-muted text-muted-foreground"
+              )}
+            >
+              Bazar
+            </button>
+            <Button type="submit" size="sm">
+              Ir
+            </Button>
+          </form>
+        )}
       </header>
 
       {/* Conteúdo Principal com transição suave por rota */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 md:pb-10 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 pb-24 sm:px-6 sm:py-6 md:pb-10 lg:px-8">
         <div key={pathname} className="animate-page-enter">
           {children}
         </div>
@@ -382,7 +466,7 @@ export function AppShell({
       {/* Bottom Navigation Mobile */}
       <nav
         aria-label="Navegação móvel"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border bg-card/95 py-1.5 backdrop-blur-md md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border bg-card/95 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:hidden"
       >
         <Link
           href="/"

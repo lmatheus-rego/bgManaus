@@ -484,27 +484,22 @@ export function ProfileEditForm({
       </div>
 
       {/* Endereço Privado para Criação Rápida de Mesas */}
-      <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
+      <div className="space-y-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
         <Label
           htmlFor="edit-profile-private-address"
-          className="flex items-center gap-1.5 text-amber-800 dark:text-amber-200"
+          className="flex items-center gap-1.5 text-xs text-amber-800 dark:text-amber-200"
         >
-          <Lock className="size-3.5 text-amber-400" />
-          Endereço salvo para criação de mesas (Privado)
+          <Lock className="size-3.5 text-amber-500" />
+          Endereço para criar mesas (Privado)
         </Label>
         <Input
           id="edit-profile-private-address"
           maxLength={300}
-          placeholder="Ex.: Rua Acre, 120, Condomínio Rio Negro, Bloco B (opcional)"
+          placeholder="Ex.: Rua Acre, 120 (opcional — nunca aparece no perfil)"
           value={privateAddress}
           onChange={(e) => setPrivateAddress(e.target.value)}
           disabled={isPending}
         />
-        <p className="text-[11px] text-amber-800/85 dark:text-amber-200/85">
-          <strong>Privacidade garantida:</strong> este endereço{" "}
-          <strong>nunca</strong> aparece no seu perfil público; ele serve apenas
-          para preencher suas mesas mais rápido.
-        </p>
       </div>
 
       {/* História com Board Games & RPG + Bio */}
@@ -549,15 +544,15 @@ export function ProfileEditForm({
       </div>
 
       {/* Disponibilidade Geral de Dias e Horários */}
-      <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4">
+      <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3.5">
         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <Clock className="size-4 text-primary" />
-          Disponibilidade Geral para Jogar
+          Horários Disponíveis (para Match)
         </div>
 
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">
-            Dias da semana preferidos
+            Dias da semana
           </Label>
           <div className="flex flex-wrap gap-1.5">
             {WEEKDAYS_PT.map((day) => {

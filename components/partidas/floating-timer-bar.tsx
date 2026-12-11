@@ -85,7 +85,7 @@ export function FloatingTimerBar() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed right-4 bottom-4 z-50 flex max-w-sm items-center gap-3 rounded-2xl border border-primary/40 bg-card/95 px-3.5 py-2.5 shadow-xl backdrop-blur-md"
+      className="fixed right-3 bottom-20 left-3 z-50 flex items-center gap-3 rounded-2xl border border-primary/40 bg-card/95 px-3.5 py-2.5 shadow-xl backdrop-blur-md sm:left-auto sm:max-w-sm md:right-4 md:bottom-4"
     >
       <div className="flex items-center gap-2">
         <span
