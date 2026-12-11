@@ -314,6 +314,19 @@ export const GAME_TABLE_BASE_COLUMNS =
 export const GAME_TABLE_SAFE_COLUMNS =
   "id, host_id, title, description, scheduled_at, estimated_duration_minutes, max_players, difficulty, neighborhood, status, address_visibility, public_address, latitude, longitude, created_at" as const;
 
+export const TABLE_DATE_TBD_SENTINEL = "2099-12-31T23:59:00.000Z" as const;
+
+export function isTableDateTbd(table: {
+  scheduled_at: string | null | undefined;
+  date_tbd?: boolean | null;
+}): boolean {
+  if (table.date_tbd) return true;
+  if (!table.scheduled_at) return true;
+  const ms = new Date(table.scheduled_at).getTime();
+  if (Number.isNaN(ms)) return true;
+  return new Date(ms).getUTCFullYear() >= 2099;
+}
+
 export const TABLE_CATEGORY_OPTIONS = [
   { value: "boardgame", label: "Board Game" },
   { value: "rpg", label: "RPG de Mesa" },

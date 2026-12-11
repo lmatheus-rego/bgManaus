@@ -4,25 +4,29 @@ import { HeartHandshake, LogIn, UserPlus } from "lucide-react";
 import { PlayerMatchHub } from "@/components/match/player-match-hub";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { GAME_TABLE_SAFE_COLUMNS } from "@/lib/constants/manaus";
 import {
   getCurrentUserAndProfile,
   getMyPrivateAddress,
 } from "@/lib/supabase/profile";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 import {
   rankPlayerMatches,
+  rankTableMatches,
   type MatchGameItem,
   type MatchPlayerInput,
+  type MatchTableGame,
+  type MatchTableInput,
 } from "@/lib/utils/player-match";
-import { cn } from "@/lib/utils";
-import type { Profile } from "@/types/database";
+import type { GameTableSafe, Profile } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Match de Jogadores | Mesa Aberta Manaus",
+  title: "Match de Jogadores & Mesas | Mesa Aberta Manaus",
   description:
-    "Encontre jogadores em Manaus com horários, dias disponíveis, temáticas, mecânicas e jogos em comum.",
+    "Encontre jogadores e mesas abertas em Manaus com horários, temáticas, mecânicas e jogos compatíveis.",
 };
 
 interface UserGameMatchRow {
@@ -34,6 +38,19 @@ interface UserGameMatchRow {
     id: string;
     title: string;
     cover_url: string | null;
+    mechanics: string[] | null;
+    weight: number | null;
+  } | null;
+}
+
+interface TableGameMatchRow {
+  table_id: string;
+  game: {
+    id: string;
+    title: string;
+    cover_url: string | null;
+    mechanics: string[] | null;
+    weight: number | null;
   } | null;
 }
 
@@ -59,12 +76,11 @@ export default async function MatchPage() {
             </div>
             <div className="space-y-2">
               <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                Match de Jogadores em Manaus
+                Match de Jogadores &amp; Mesas
               </h1>
               <p className="mx-auto max-w-md text-sm text-muted-foreground">
-                Entre na sua conta para descobrir quem em Manaus tem os mesmos
-                horários disponíveis, curte as mesmas temáticas/mecânicas ou tem
-                os jogos que você quer jogar na mesa!
+                Entre para encontrar mesas abertas e jogadores em Manaus com
+                horários, mecânicas e jogos compatíveis com os seus.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
@@ -94,21 +110,91 @@ export default async function MatchPage() {
 
   const supabase = await createClient();
 
-  const [defaultAddress, profilesRes, userGamesRes] = await Promise.all([
-    getMyPrivateAddress(profile.id),
-    supabase
-      .from("profiles")
-      .select("*")
-      .neq("id", profile.id)
+  const [defaultAddress, profilesRes, userGamesRes, openTablesWithTbdRes] =
+    await Promise.all([
+      getMyPrivateAddress(profile.id),
+      supabase
+        .from("profiles")
+        .select("*")
+        .neq("id", profile.id)
+        .order("created_at", { ascending: false })
+        .limit(200),
+      supabase
+        .from("user_games")
+        .select(
+          "user_id, is_owned, want_to_play, is_favorite, game:games(id, title, cover_url, mechanics, weight)"
+        )
+        .limit(3000),
+      supabase
+        .from("game_tables")
+        .select(`${GAME_TABLE_SAFE_COLUMNS}, date_tbd, category, decide_on_spot`)
+        .eq("status", "open")
+        .neq("host_id", profile.id)
+        .order("created_at", { ascending: false })
+        .limit(40)
+        .returns<GameTableSafe[]>(),
+    ]);
+
+  let openTables: GameTableSafe[] = [];
+  if (!openTablesWithTbdRes.error && openTablesWithTbdRes.data) {
+    openTables = openTablesWithTbdRes.data;
+  } else {
+    const fallbackTablesRes = await supabase
+      .from("game_tables")
+      .select(`${GAME_TABLE_SAFE_COLUMNS}, category, decide_on_spot`)
+      .eq("status", "open")
+      .neq("host_id", profile.id)
       .order("created_at", { ascending: false })
-      .limit(200),
-    supabase
-      .from("user_games")
-      .select(
-        "user_id, is_owned, want_to_play, is_favorite, game:games(id, title, cover_url)"
-      )
-      .limit(3000),
-  ]);
+      .limit(40)
+      .returns<GameTableSafe[]>();
+    openTables = fallbackTablesRes.data ?? [];
+  }
+
+  const profileById = new Map<string, Profile>(
+    ((profilesRes.data ?? []) as Profile[]).map((p) => [p.id, p])
+  );
+
+  const openTableIds = openTables.map((t) => t.id);
+  const [tableGamesRes, tableParticipantsRes] =
+    openTableIds.length > 0
+      ? await Promise.all([
+          supabase
+            .from("table_games")
+            .select(
+              "table_id, game:games(id, title, cover_url, mechanics, weight)"
+            )
+            .in("table_id", openTableIds),
+          supabase
+            .from("table_participants")
+            .select("table_id")
+            .in("table_id", openTableIds)
+            .eq("status", "approved"),
+        ])
+      : [{ data: [] }, { data: [] }];
+
+  const gamesByTable = new Map<string, MatchTableGame[]>();
+  for (const row of (tableGamesRes.data ?? []) as unknown as TableGameMatchRow[]) {
+    if (!row.game) continue;
+    const list = gamesByTable.get(row.table_id) ?? [];
+    list.push({
+      id: row.game.id,
+      title: row.game.title,
+      coverUrl: row.game.cover_url,
+      mechanics: row.game.mechanics ?? [],
+      weight: row.game.weight ?? null,
+    });
+    gamesByTable.set(row.table_id, list);
+  }
+
+  const approvedCountByTable = new Map<string, number>();
+  for (const row of (tableParticipantsRes.data ?? []) as Array<{
+    table_id: string;
+  }>) {
+    approvedCountByTable.set(
+      row.table_id,
+      (approvedCountByTable.get(row.table_id) ?? 0) + 1
+    );
+  }
 
   const gamesByUser = new Map<string, MatchGameItem[]>();
   for (const row of (userGamesRes.data ?? []) as unknown as UserGameMatchRow[]) {
@@ -118,6 +204,8 @@ export default async function MatchPage() {
       gameId: row.game.id,
       title: row.game.title,
       coverUrl: row.game.cover_url,
+      mechanics: row.game.mechanics ?? [],
+      weight: row.game.weight ?? null,
       isOwned: row.is_owned,
       wantToPlay: row.want_to_play,
       isFavorite: row.is_favorite,
@@ -137,13 +225,29 @@ export default async function MatchPage() {
     games: gamesByUser.get(candProfile.id) ?? [],
   }));
 
+  const openTablesInput: MatchTableInput[] = openTables.map((table) => {
+    const host = profileById.get(table.host_id);
+    const approvedCount = approvedCountByTable.get(table.id) ?? 0;
+    return {
+      table,
+      hostName: host?.full_name || host?.username || "Anfitrião",
+      hostUsername: host?.username ?? null,
+      hostAvatarUrl: host?.avatar_url ?? null,
+      hostAvatarPreset: host?.avatar_preset ?? null,
+      occupiedSeats: 1 + approvedCount,
+      games: gamesByTable.get(table.id) ?? [],
+    };
+  });
+
   const rankedMatches = rankPlayerMatches(currentUserInput, candidatesInput);
+  const rankedTableMatches = rankTableMatches(currentUserInput, openTablesInput);
 
   return (
     <PlayerMatchHub
       currentUser={currentUserInput}
       defaultAddress={defaultAddress}
       matches={rankedMatches}
+      tableMatches={rankedTableMatches}
     />
   );
 }

@@ -4,11 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
+  BookmarkPlus,
   CalendarClock,
   Crown,
   Dice5,
   Dices,
-  Heart,
   HeartHandshake,
   Hourglass,
   Lock,
@@ -94,7 +94,7 @@ export function ProfileView({
       : null;
 
   const ownedCount = userGames.filter((g) => g.is_owned).length;
-  const favoriteItems = userGames.filter((g) => g.is_favorite && g.game);
+  const wantToPlayItems = userGames.filter((g) => g.want_to_play && g.game);
   const favoriteStyles = profile.favorite_styles ?? [];
   const favoriteMechanics = profile.favorite_mechanics ?? [];
   const availabilityDays = profile.availability_days ?? [];
@@ -407,24 +407,30 @@ export function ProfileView({
             </Card>
           )}
 
-          {/* Favoritos em Destaque (exibido apenas se houver) */}
-          {favoriteItems.length > 0 && (
+          {/* Jogos que Quero Jogar (exibido apenas se houver) */}
+          {wantToPlayItems.length > 0 && (
             <Card>
               <CardContent className="space-y-3 p-4">
-                <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  <Heart className="size-3.5 fill-rose-500 text-rose-500" />
-                  Jogos Favoritos
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    <BookmarkPlus className="size-3.5 text-primary" />
+                    Jogos que Quero Jogar
+                  </div>
+                  <span className="text-[11px] text-muted-foreground">
+                    Usados nos Matches
+                  </span>
                 </div>
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                  {favoriteItems.map((item) => {
+                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {wantToPlayItems.map((item) => {
                     const game = item.game;
                     if (!game) return null;
+                    const mechanics = (game.mechanics ?? []).slice(0, 2);
                     return (
                       <div
-                        key={`fav-${item.id}`}
+                        key={`want-${item.id}`}
                         className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/25 p-2.5"
                       >
-                        <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/60 p-0.5">
+                        <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/60 p-0.5">
                           {game.cover_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
@@ -433,12 +439,27 @@ export function ProfileView({
                               className="size-full object-contain"
                             />
                           ) : (
-                            <Dice5 className="size-5 text-rose-500" />
+                            <Dice5 className="size-5 text-primary" />
                           )}
                         </div>
-                        <p className="line-clamp-2 text-xs font-bold text-foreground">
-                          {game.title}
-                        </p>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <p className="line-clamp-1 text-xs font-bold text-foreground">
+                            {game.title}
+                          </p>
+                          {mechanics.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {mechanics.map((m) => (
+                                <Badge
+                                  key={m}
+                                  variant="secondary"
+                                  className="px-1.5 py-0 text-[10px]"
+                                >
+                                  {m}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     );
                   })}

@@ -25,6 +25,7 @@ import {
   DIFFICULTY_LABELS,
   GAME_TABLE_BASE_COLUMNS,
   GAME_TABLE_SAFE_COLUMNS,
+  isTableDateTbd,
   TABLE_STATUS_LABELS,
 } from "@/lib/constants/manaus";
 import { createClient } from "@/lib/supabase/server";
@@ -70,6 +71,9 @@ export const metadata: Metadata = {
     "Confira os detalhes, assentos e local da mesa no Mesa Aberta Manaus.",
 };
 
+const GAME_TABLE_WITH_TBD_COLUMNS =
+  "id, host_id, title, description, scheduled_at, date_tbd, estimated_duration_minutes, max_players, difficulty, neighborhood, status, address_visibility, public_address, latitude, longitude, created_at, category, decide_on_spot" as const;
+
 const GAME_TABLE_EXTENDED_COLUMNS =
   "id, host_id, title, description, scheduled_at, estimated_duration_minutes, max_players, difficulty, neighborhood, status, address_visibility, public_address, latitude, longitude, created_at, category, decide_on_spot" as const;
 
@@ -100,7 +104,13 @@ type PublicProfile = Pick<
   "id" | "username" | "full_name" | "avatar_url" | "neighborhood"
 >;
 
-function formatFullDateTime(isoDate: string): string {
+function formatFullDateTime(table: {
+  scheduled_at: string | null;
+  date_tbd?: boolean;
+}): string {
+  if (isTableDateTbd(table)) {
+    return "Data a definir (a combinar no chat)";
+  }
   return new Intl.DateTimeFormat("pt-BR", {
     weekday: "long",
     day: "2-digit",
@@ -109,7 +119,7 @@ function formatFullDateTime(isoDate: string): string {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: "America/Manaus",
-  }).format(new Date(isoDate));
+  }).format(new Date(table.scheduled_at as string));
 }
 
 function getStatusBadgeClass(status: TableStatus): string {
@@ -166,38 +176,48 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
   const supabase = await createClient();
 
   let table: GameTableSafe | null = null;
-  const resExtended = await supabase
+  const resWithTbd = await supabase
     .from("game_tables")
-    .select(GAME_TABLE_EXTENDED_COLUMNS)
+    .select(GAME_TABLE_WITH_TBD_COLUMNS)
     .eq("id", id)
     .maybeSingle();
 
-  if (!resExtended.error && resExtended.data) {
-    table = resExtended.data as GameTableSafe;
-  } else if (resExtended.error) {
-    const resSafe = await supabase
+  if (!resWithTbd.error && resWithTbd.data) {
+    table = resWithTbd.data as GameTableSafe;
+  } else {
+    const resExtended = await supabase
       .from("game_tables")
-      .select(GAME_TABLE_SAFE_COLUMNS)
+      .select(GAME_TABLE_EXTENDED_COLUMNS)
       .eq("id", id)
       .maybeSingle();
 
-    if (!resSafe.error && resSafe.data) {
-      table = resSafe.data as GameTableSafe;
-    } else if (resSafe.error) {
-      const resBase = await supabase
+    if (!resExtended.error && resExtended.data) {
+      table = resExtended.data as GameTableSafe;
+    } else if (resExtended.error) {
+      const resSafe = await supabase
         .from("game_tables")
-        .select(GAME_TABLE_BASE_COLUMNS)
+        .select(GAME_TABLE_SAFE_COLUMNS)
         .eq("id", id)
         .maybeSingle();
 
-      if (resBase.data) {
-        table = {
-          ...resBase.data,
-          address_visibility: "approved",
-          public_address: null,
-          latitude: null,
-          longitude: null,
-        };
+      if (!resSafe.error && resSafe.data) {
+        table = resSafe.data as GameTableSafe;
+      } else if (resSafe.error) {
+        const resBase = await supabase
+          .from("game_tables")
+          .select(GAME_TABLE_BASE_COLUMNS)
+          .eq("id", id)
+          .maybeSingle();
+
+        if (resBase.data) {
+          table = {
+            ...resBase.data,
+            address_visibility: "approved",
+            public_address: null,
+            latitude: null,
+            longitude: null,
+          };
+        }
       }
     }
   }
@@ -428,9 +448,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-1.5 text-foreground">
                 <CalendarClock className="size-4 text-primary" />
-                <span className="capitalize">
-                  {formatFullDateTime(table.scheduled_at)}
-                </span>
+                <span className="capitalize">{formatFullDateTime(table)}</span>
               </span>
 
               {table.estimated_duration_minutes && (

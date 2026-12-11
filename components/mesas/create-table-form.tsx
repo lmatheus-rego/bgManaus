@@ -21,7 +21,6 @@ import {
 } from "lucide-react";
 import { createTableAction } from "@/actions/mesas";
 import {
-  DIFFICULTY_LABELS,
   DIFFICULTY_OPTIONS,
   MANAUS_ZONES_AND_NEIGHBORHOODS,
   TABLE_CATEGORY_OPTIONS,
@@ -37,13 +36,7 @@ import type {
 } from "@/types/database";
 import { GameSearchCombobox } from "@/components/games/game-search-combobox";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -69,13 +62,13 @@ const COMPACT_VISIBILITY_OPTIONS: Array<{
 }> = [
   {
     value: "approved",
-    label: "Só para aprovados",
-    hint: "Liberado ao confirmar vaga",
+    label: "Só aprovados",
+    hint: "Liberado após aceitar vaga",
   },
   {
     value: "neighborhood_only",
     label: "Apenas o bairro",
-    hint: "Local combinado no chat",
+    hint: "Combina local no chat",
   },
   {
     value: "public",
@@ -83,6 +76,8 @@ const COMPACT_VISIBILITY_OPTIONS: Array<{
     hint: "Luderias e locais abertos",
   },
 ];
+
+const QUICK_PLAYER_PRESETS = ["2", "3", "4", "5", "6", "8"] as const;
 
 export function CreateTableForm({
   defaultNeighborhood,
@@ -106,6 +101,7 @@ export function CreateTableForm({
   const [selectedGames, setSelectedGames] = useState<Game[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [dateTbd, setDateTbd] = useState(false);
   const [scheduledAt, setScheduledAt] = useState("");
   const [estimatedDurationMinutes, setEstimatedDurationMinutes] =
     useState("120");
@@ -140,6 +136,16 @@ export function CreateTableForm({
     });
   }
 
+  function handleToggleDateTbd() {
+    setDateTbd((prev) => {
+      const next = !prev;
+      if (next) {
+        setScheduledAt("");
+      }
+      return next;
+    });
+  }
+
   function handleUseSavedAddress() {
     if (!savedAddress) return;
     setFullAddress(savedAddress);
@@ -149,15 +155,21 @@ export function CreateTableForm({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!scheduledAt) {
-      toast.error("Informe a data e o horário da mesa.");
-      return;
-    }
+    let scheduledIso: string | null = null;
+    if (!dateTbd) {
+      if (!scheduledAt) {
+        toast.error(
+          "Informe a data e horário ou marque 'Data a definir (combinar no chat)'."
+        );
+        return;
+      }
 
-    const parsedDate = new Date(scheduledAt);
-    if (Number.isNaN(parsedDate.getTime())) {
-      toast.error("Data e horário inválidos.");
-      return;
+      const parsedDate = new Date(scheduledAt);
+      if (Number.isNaN(parsedDate.getTime())) {
+        toast.error("Data e horário inválidos.");
+        return;
+      }
+      scheduledIso = parsedDate.toISOString();
     }
 
     const playersNumber = Number(maxPlayers);
@@ -196,7 +208,8 @@ export function CreateTableForm({
       const result = await createTableAction({
         title,
         description: description.trim() || undefined,
-        scheduledAt: parsedDate.toISOString(),
+        scheduledAt: scheduledIso,
+        dateTbd,
         estimatedDurationMinutes: durationNumber,
         maxPlayers: Math.trunc(playersNumber),
         difficulty,
@@ -221,54 +234,47 @@ export function CreateTableForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
-      {/* 1. Tipo e Jogos */}
-      <Card className="overflow-visible">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Dice5 className="size-4 text-primary" />
-            Tipo e Jogos
+      {/* Passo 1: O que vamos jogar? */}
+      <Card className="overflow-visible border-border shadow-xs">
+        <CardHeader className="border-b border-border/70 pb-3.5">
+          <CardTitle className="flex items-center gap-2.5 text-base font-bold">
+            <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-extrabold text-primary-foreground">
+              1
+            </span>
+            O que vamos jogar?
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-1.5">
-            <Label>Tipo da mesa *</Label>
-            <div
-              role="radiogroup"
-              aria-label="Tipo da mesa"
-              className="grid grid-cols-3 gap-2"
-            >
-              {TABLE_CATEGORY_OPTIONS.map((option) => {
-                const selected = category === option.value;
-                const Icon = option.value === "rpg" ? Swords : Dice5;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    disabled={isPending}
-                    onClick={() => setCategory(option.value)}
-                    className={cn(
-                      "flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors sm:text-sm",
-                      selected
-                        ? "border-primary bg-primary/15 text-primary ring-1 ring-primary/40"
-                        : "border-border bg-muted/20 text-muted-foreground hover:bg-muted/40 hover:text-foreground"
-                    )}
-                  >
-                    <Icon className="size-3.5 shrink-0" />
-                    <span className="truncate">{option.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+
+        <CardContent className="space-y-4 pt-4">
+          <div className="grid grid-cols-3 gap-2">
+            {TABLE_CATEGORY_OPTIONS.map((option) => {
+              const selected = category === option.value;
+              const Icon = option.value === "rpg" ? Swords : Dice5;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => setCategory(option.value)}
+                  className={cn(
+                    "flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-all sm:text-sm",
+                    selected
+                      ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                      : "border-border bg-muted/25 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                  )}
+                >
+                  <Icon className="size-4 shrink-0" />
+                  <span className="truncate">{option.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="space-y-2.5">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-muted-foreground">
-                Opcional: selecione um jogo/RPG ou deixe em aberto para o grupo
-                decidir na hora.
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label className="text-xs text-muted-foreground">
+                Escolha o jogo/sistema (ou deixe em aberto)
+              </Label>
               <button
                 type="button"
                 role="switch"
@@ -276,40 +282,35 @@ export function CreateTableForm({
                 disabled={isPending}
                 onClick={handleToggleDecideOnSpot}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
+                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all",
                   decideOnSpot
-                    ? "border-amber-500/60 bg-amber-500/15 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500/30"
-                    : "border-border bg-muted/30 text-foreground hover:border-primary/40 hover:bg-muted/50"
+                    ? "border-amber-500 bg-amber-500 text-stone-950 shadow-xs"
+                    : "border-border bg-muted/40 text-foreground hover:border-primary/40"
                 )}
               >
-                <Sparkles
-                  className={cn(
-                    "size-3.5",
-                    decideOnSpot ? "text-amber-400" : "text-muted-foreground"
-                  )}
-                />
-                Decidir jogo na hora (deixar em aberto)
-                {decideOnSpot && (
-                  <CheckCircle2 className="size-3.5 text-amber-400" />
-                )}
+                <Sparkles className="size-3.5" />
+                Decidir jogo na hora
+                {decideOnSpot && <CheckCircle2 className="size-3.5" />}
               </button>
             </div>
 
-            <GameSearchCombobox
-              onSelect={handleAddGame}
-              selectedGameIds={selectedGames.map((g) => g.id)}
-              placeholder="Buscar jogo ou RPG..."
-              disabled={isPending}
-            />
+            {!decideOnSpot && (
+              <GameSearchCombobox
+                onSelect={handleAddGame}
+                selectedGameIds={selectedGames.map((g) => g.id)}
+                placeholder="Buscar jogo de tabuleiro ou RPG..."
+                disabled={isPending}
+              />
+            )}
 
             {selectedGames.length > 0 && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 pt-1">
                 {selectedGames.map((game) => (
                   <div
                     key={game.id}
-                    className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 py-1 pr-2 pl-1.5"
+                    className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 py-1.5 pr-2.5 pl-1.5"
                   >
-                    <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-muted/60 p-0.5">
+                    <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/60 p-0.5">
                       {game.cover_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -318,10 +319,10 @@ export function CreateTableForm({
                           className="size-full object-contain"
                         />
                       ) : (
-                        <Dice5 className="size-3.5 text-muted-foreground" />
+                        <Dice5 className="size-4 text-muted-foreground" />
                       )}
                     </div>
-                    <span className="max-w-44 truncate text-xs font-medium text-foreground">
+                    <span className="max-w-44 truncate text-xs font-semibold text-foreground">
                       {game.title}
                     </span>
                     <button
@@ -329,7 +330,7 @@ export function CreateTableForm({
                       onClick={() => handleRemoveGame(game.id)}
                       disabled={isPending}
                       aria-label={`Remover ${game.title}`}
-                      className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
                     >
                       <X className="size-3.5" />
                     </button>
@@ -341,141 +342,191 @@ export function CreateTableForm({
         </CardContent>
       </Card>
 
-      {/* 2. Detalhes da Mesa */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <CalendarClock className="size-4 text-primary" />
-            Detalhes da Mesa
+      {/* Passo 2: Quando e quantas vagas? */}
+      <Card className="border-border shadow-xs">
+        <CardHeader className="border-b border-border/70 pb-3.5">
+          <CardTitle className="flex items-center gap-2.5 text-base font-bold">
+            <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-extrabold text-primary-foreground">
+              2
+            </span>
+            Quando e quantas vagas?
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+
+        <CardContent className="space-y-4 pt-4">
           <div className="space-y-1.5">
-            <Label htmlFor="table-title">Título *</Label>
+            <Label htmlFor="table-title">Título da mesa *</Label>
             <Input
               id="table-title"
               required
               minLength={3}
               maxLength={120}
-              placeholder="Ex.: Sexta de Board Game no Parque 10"
+              placeholder="Ex.: Mesa de Catan no Parque 10 ou RPG One-Shot"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               disabled={isPending}
             />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="table-scheduled-at">Data e hora *</Label>
-              <Input
-                id="table-scheduled-at"
-                type="datetime-local"
-                required
-                value={scheduledAt}
-                onChange={(e) => setScheduledAt(e.target.value)}
+          {/* Data / Hora ou Data a Definir */}
+          <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label
+                htmlFor="table-scheduled-at"
+                className="flex items-center gap-1.5 text-xs font-semibold"
+              >
+                <CalendarClock className="size-3.5 text-primary" />
+                Data e horário
+              </Label>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={dateTbd}
                 disabled={isPending}
-              />
+                onClick={handleToggleDateTbd}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all",
+                  dateTbd
+                    ? "border-amber-500 bg-amber-500 text-stone-950 shadow-xs"
+                    : "border-border bg-card text-foreground hover:border-primary/40"
+                )}
+              >
+                <CalendarClock className="size-3.5" />
+                Data a definir
+                {dateTbd && <CheckCircle2 className="size-3.5" />}
+              </button>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="table-duration">Duração (min)</Label>
-              <Input
-                id="table-duration"
-                type="number"
-                min={15}
-                max={1440}
-                step={5}
-                placeholder="120"
-                value={estimatedDurationMinutes}
-                onChange={(e) => setEstimatedDurationMinutes(e.target.value)}
-                disabled={isPending}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="table-max-players">Vagas (2–30) *</Label>
-              <div className="relative">
-                <Users className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            {dateTbd ? (
+              <p className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-900 dark:text-amber-200">
+                Data a definir: o grupo combina o melhor dia e horário no chat
+                da mesa.
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
                 <Input
-                  id="table-max-players"
-                  type="number"
-                  required
-                  min={2}
-                  max={30}
-                  value={maxPlayers}
-                  onChange={(e) => setMaxPlayers(e.target.value)}
+                  id="table-scheduled-at"
+                  type="datetime-local"
+                  required={!dateTbd}
+                  value={scheduledAt}
+                  onChange={(e) => setScheduledAt(e.target.value)}
                   disabled={isPending}
-                  className="pl-9"
                 />
+                <div className="relative">
+                  <Input
+                    id="table-duration"
+                    type="number"
+                    min={15}
+                    max={1440}
+                    step={5}
+                    placeholder="120"
+                    value={estimatedDurationMinutes}
+                    onChange={(e) => setEstimatedDurationMinutes(e.target.value)}
+                    disabled={isPending}
+                    className="pr-11"
+                  />
+                  <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">
+                    min
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Vagas + Complexidade */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="table-max-players">
+                Total de vagas (com você) *
+              </Label>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {QUICK_PLAYER_PRESETS.map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => setMaxPlayers(num)}
+                    className={cn(
+                      "flex size-9 items-center justify-center rounded-lg border text-xs font-bold transition-colors",
+                      maxPlayers === num
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-card text-foreground hover:bg-muted"
+                    )}
+                  >
+                    {num}
+                  </button>
+                ))}
+                <div className="relative w-20">
+                  <Users className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="table-max-players"
+                    type="number"
+                    required
+                    min={2}
+                    max={30}
+                    value={maxPlayers}
+                    onChange={(e) => setMaxPlayers(e.target.value)}
+                    disabled={isPending}
+                    className="h-9 pl-7 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Complexidade *</Label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {DIFFICULTY_OPTIONS.map((opt) => {
+                  const selected = difficulty === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => setDifficulty(opt.value)}
+                      className={cn(
+                        "rounded-lg border px-2 py-2 text-center text-xs font-semibold transition-all",
+                        selected
+                          ? "border-amber-500 bg-amber-500 text-stone-950 shadow-xs"
+                          : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label>Complexidade *</Label>
-              <Select
-                value={difficulty}
-                onValueChange={(value) => {
-                  if (
-                    value === "light" ||
-                    value === "medium" ||
-                    value === "heavy"
-                  ) {
-                    setDifficulty(value);
-                  }
-                }}
-                disabled={isPending}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue>
-                    {(val: string | null) => {
-                      if (
-                        val === "light" ||
-                        val === "medium" ||
-                        val === "heavy"
-                      ) {
-                        return DIFFICULTY_LABELS[val];
-                      }
-                      return "Selecione";
-                    }}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {DIFFICULTY_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="table-description">Observações (opcional)</Label>
-              <Textarea
-                id="table-description"
-                rows={2}
-                maxLength={2000}
-                placeholder="Iniciantes bem-vindos, regras na hora..."
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                disabled={isPending}
-              />
-            </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="table-description">Observações (opcional)</Label>
+            <Textarea
+              id="table-description"
+              rows={2}
+              maxLength={2000}
+              placeholder="Ex.: Iniciantes bem-vindos, explico as regras na hora..."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              disabled={isPending}
+            />
           </div>
         </CardContent>
       </Card>
 
-      {/* 3. Local */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <MapPin className="size-4 text-primary" />
-            Local em Manaus
+      {/* Passo 3: Onde em Manaus? */}
+      <Card className="border-border shadow-xs">
+        <CardHeader className="border-b border-border/70 pb-3.5">
+          <CardTitle className="flex items-center gap-2.5 text-base font-bold">
+            <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-extrabold text-primary-foreground">
+              3
+            </span>
+            Onde em Manaus?
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+
+        <CardContent className="space-y-4 pt-4">
           <div className="space-y-1.5">
             <Label>Bairro *</Label>
             <Select
@@ -612,19 +663,24 @@ export function CreateTableForm({
             </div>
           )}
         </CardContent>
-        <CardFooter className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Link
-            href="/mesas"
-            className={buttonVariants({ variant: "outline" })}
-          >
-            Cancelar
-          </Link>
-          <Button type="submit" disabled={isPending}>
-            {isPending && <Loader2 className="size-4 animate-spin" />}
-            Publicar Mesa
-          </Button>
-        </CardFooter>
       </Card>
+
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Link
+          href="/mesas"
+          className={cn(buttonVariants({ variant: "outline" }), "sm:w-32")}
+        >
+          Cancelar
+        </Link>
+        <Button type="submit" disabled={isPending} className="gap-2 sm:w-44">
+          {isPending ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <MapPin className="size-4" />
+          )}
+          Publicar Mesa
+        </Button>
+      </div>
     </form>
   );
 }

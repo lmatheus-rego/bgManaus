@@ -5,8 +5,9 @@ import { Plus } from "lucide-react";
 import {
   GAME_TABLE_BASE_COLUMNS,
   GAME_TABLE_SAFE_COLUMNS,
-  NEIGHBORHOOD_ALIASES,
+  isTableDateTbd,
   isValidManausNeighborhood,
+  NEIGHBORHOOD_ALIASES,
   normalizeNeighborhood,
 } from "@/lib/constants/manaus";
 import { createClient } from "@/lib/supabase/server";
@@ -32,6 +33,9 @@ export const metadata: Metadata = {
   description:
     "Encontre mesas presenciais de Board Games e RPG de Mesa em Manaus.",
 };
+
+const GAME_TABLE_WITH_TBD_COLUMNS =
+  "id, host_id, title, description, scheduled_at, date_tbd, estimated_duration_minutes, max_players, difficulty, neighborhood, status, address_visibility, public_address, latitude, longitude, created_at, category, decide_on_spot" as const;
 
 const GAME_TABLE_EXTENDED_COLUMNS =
   "id, host_id, title, description, scheduled_at, estimated_duration_minutes, max_players, difficulty, neighborhood, status, address_visibility, public_address, latitude, longitude, created_at, category, decide_on_spot" as const;
@@ -93,6 +97,7 @@ export default async function MesasPage({ searchParams }: MesasPageProps) {
 
       async function fetchTablesWithSelect<
         TCols extends
+          | typeof GAME_TABLE_WITH_TBD_COLUMNS
           | typeof GAME_TABLE_EXTENDED_COLUMNS
           | typeof GAME_TABLE_SAFE_COLUMNS
           | typeof GAME_TABLE_BASE_COLUMNS,
@@ -121,30 +126,40 @@ export default async function MesasPage({ searchParams }: MesasPageProps) {
       }
 
       let tables: GameTableSafe[] = [];
-      const resExtended = await fetchTablesWithSelect(
-        GAME_TABLE_EXTENDED_COLUMNS
+      const resWithTbd = await fetchTablesWithSelect(
+        GAME_TABLE_WITH_TBD_COLUMNS
       );
 
-      if (!resExtended.error && resExtended.data) {
-        tables = resExtended.data as GameTableSafe[];
+      if (!resWithTbd.error && resWithTbd.data) {
+        tables = resWithTbd.data as GameTableSafe[];
       } else {
-        const resSafe = await fetchTablesWithSelect(GAME_TABLE_SAFE_COLUMNS);
-        if (!resSafe.error && resSafe.data) {
-          tables = resSafe.data as GameTableSafe[];
+        const resExtended = await fetchTablesWithSelect(
+          GAME_TABLE_EXTENDED_COLUMNS
+        );
+
+        if (!resExtended.error && resExtended.data) {
+          tables = resExtended.data as GameTableSafe[];
         } else {
-          const resBase = await fetchTablesWithSelect(GAME_TABLE_BASE_COLUMNS);
-          tables = ((resBase.data ?? []) as Array<
-            Omit<
-              GameTableSafe,
-              "address_visibility" | "public_address" | "latitude" | "longitude"
-            >
-          >).map((row) => ({
-            ...row,
-            address_visibility: "approved",
-            public_address: null,
-            latitude: null,
-            longitude: null,
-          }));
+          const resSafe = await fetchTablesWithSelect(GAME_TABLE_SAFE_COLUMNS);
+          if (!resSafe.error && resSafe.data) {
+            tables = resSafe.data as GameTableSafe[];
+          } else {
+            const resBase = await fetchTablesWithSelect(
+              GAME_TABLE_BASE_COLUMNS
+            );
+            tables = ((resBase.data ?? []) as Array<
+              Omit<
+                GameTableSafe,
+                "address_visibility" | "public_address" | "latitude" | "longitude"
+              >
+            >).map((row) => ({
+              ...row,
+              address_visibility: "approved",
+              public_address: null,
+              latitude: null,
+              longitude: null,
+            }));
+          }
         }
       }
 
@@ -292,8 +307,17 @@ export default async function MesasPage({ searchParams }: MesasPageProps) {
     const bInactive =
       b.table.status === "cancelled" || b.table.status === "finished";
     if (aInactive !== bInactive) return aInactive ? 1 : -1;
-    const timeA = new Date(a.table.scheduled_at).getTime();
-    const timeB = new Date(b.table.scheduled_at).getTime();
+
+    const aTbd = isTableDateTbd(a.table);
+    const bTbd = isTableDateTbd(b.table);
+    if (aTbd !== bTbd) return aTbd ? 1 : -1;
+
+    const timeA = a.table.scheduled_at
+      ? new Date(a.table.scheduled_at).getTime()
+      : 0;
+    const timeB = b.table.scheduled_at
+      ? new Date(b.table.scheduled_at).getTime()
+      : 0;
     return aInactive ? timeB - timeA : timeA - timeB;
   });
 

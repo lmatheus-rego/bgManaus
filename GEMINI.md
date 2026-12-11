@@ -47,9 +47,9 @@ bgManaus/
 │   ├── auth/                        # GoogleAuthButton (OAuth Google para login e cadastro)
 │   ├── layout/                      # AppShell (Portal Ludopedia, apelido+avatar, ThemeToggle, NotificationBell), BrandLogo, ThemeProvider, NavigationProgress, PlayerAvatar
 │   ├── games/                       # GameSearchCombobox (Portal body + auto-persistência + modal manual BG/RPG)
-│   ├── home/                        # HomeHeroCarousel, HomeMatchesSection (matches ordenados), HomeTablesSection e HomeRankingCard (LABG)
-│   ├── mesas/                       # Mesas (BG/RPG, jogo em aberto), TableSeatingDiagram e chat realtime
-│   ├── match/                       # PlayerMatchHub (match por horários, temáticas/mecânicas Versátil e jogos)
+│   ├── home/                        # HomeHeroCarousel, HomeMatchesSection (Mesas Abertas + Jogadores), HomeTablesSection e HomeRankingCard (LABG)
+│   ├── mesas/                       # Mesas (BG/RPG, jogo em aberto, data a definir), TableSeatingDiagram e chat realtime
+│   ├── match/                       # PlayerMatchHub (matches segregados entre Mesas Abertas e Jogadores)
 │   ├── partidas/                    # PartidasHub (cronômetro ao vivo estilo Ludohall + diário) e FloatingTimerBar
 │   ├── bazar/                       # Vitrine, modal anúncio (WebP), chat privado
 │   ├── ranking/                     # Ranking mensal/anual LABG, pódio, equipes, admin
@@ -98,7 +98,8 @@ bgManaus/
         ├── 0004_fix_grants_and_permissions.sql # GRANTs completos no schema public, backfill de profiles e consolidação idempotente
         ├── 0005_notifications.sql   # Tabela notifications, RLS, Realtime e GRANTs
         ├── 0006_notifications_broadcast.sql # Tipos new_table e new_bazar_item no sininho (notificação comunitária)
-        └── 0007_play_sessions_and_ludopedia.sql # Diário de partidas (play_sessions e play_session_players)
+        ├── 0007_play_sessions_and_ludopedia.sql # Diário de partidas (play_sessions e play_session_players)
+        └── 0008_table_date_tbd.sql # Campo date_tbd e scheduled_at opcional em game_tables ("Data a definir")
 ```
 
 ---

@@ -14,7 +14,11 @@ import {
   Swords,
   Users,
 } from "lucide-react";
-import { DIFFICULTY_LABELS, TABLE_STATUS_LABELS } from "@/lib/constants/manaus";
+import {
+  DIFFICULTY_LABELS,
+  isTableDateTbd,
+  TABLE_STATUS_LABELS,
+} from "@/lib/constants/manaus";
 import { cn } from "@/lib/utils";
 import type {
   Game,
@@ -69,7 +73,13 @@ const CATEGORY_SHORT_LABELS: Record<TableCategory, string> = {
   both: "BG & RPG",
 };
 
-function formatTableDate(isoDate: string): string {
+function formatTableDate(table: {
+  scheduled_at: string | null;
+  date_tbd?: boolean;
+}): string {
+  if (isTableDateTbd(table)) {
+    return "Data a definir";
+  }
   return new Intl.DateTimeFormat("pt-BR", {
     weekday: "short",
     day: "2-digit",
@@ -77,7 +87,7 @@ function formatTableDate(isoDate: string): string {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: "America/Manaus",
-  }).format(new Date(isoDate));
+  }).format(new Date(table.scheduled_at as string));
 }
 
 function getStatusBadgeClass(status: TableStatus): string {
@@ -320,8 +330,14 @@ export function MesasView({ tables }: MesasViewProps) {
 
                         <div className="flex items-center gap-2">
                           <CalendarClock className="size-4 shrink-0 text-primary" />
-                          <span className="capitalize">
-                            {formatTableDate(table.scheduled_at)}
+                          <span
+                            className={cn(
+                              "capitalize",
+                              isTableDateTbd(table) &&
+                                "font-medium text-amber-700 dark:text-amber-300"
+                            )}
+                          >
+                            {formatTableDate(table)}
                           </span>
                         </div>
                         {table.estimated_duration_minutes && (

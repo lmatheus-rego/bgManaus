@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
+  Calendar,
   CalendarClock,
   CheckCircle2,
   Dice5,
@@ -12,6 +14,7 @@ import {
   PlusCircle,
   Search,
   Sparkles,
+  Swords,
   User,
   Users,
   X,
@@ -34,10 +37,13 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DAY_PERIODS_PT,
+  DIFFICULTY_LABELS,
+  isTableDateTbd,
   MANAUS_ZONES_AND_NEIGHBORHOODS,
   MECHANICS_OPTIONS,
   normalizeNeighborhood,
   STYLES_OPTIONS,
+  TABLE_CATEGORY_LABELS,
   VERSATILE_PREFERENCE,
   WEEKDAYS_PT,
 } from "@/lib/constants/manaus";
@@ -46,14 +52,17 @@ import type {
   MatchPlayerInput,
   PlayerMatchResult,
   SharedGameReason,
+  TableMatchResult,
 } from "@/lib/utils/player-match";
 
 interface PlayerMatchHubProps {
   currentUser: MatchPlayerInput;
   defaultAddress: string | null;
   matches: PlayerMatchResult[];
+  tableMatches?: TableMatchResult[];
 }
 
+type EntityView = "tables" | "players";
 type MatchTab = "all" | "schedule" | "taste" | "games";
 
 const GAME_REASON_META: Record<
@@ -69,11 +78,6 @@ const GAME_REASON_META: Record<
     label: "Quer jogar o seu",
     className:
       "border-sky-500/40 bg-sky-500/15 text-sky-800 dark:text-sky-200",
-  },
-  both_favorite: {
-    label: "Favorito em comum",
-    className:
-      "border-rose-500/40 bg-rose-500/15 text-rose-800 dark:text-rose-200",
   },
   both_want: {
     label: "Ambos querem jogar",
@@ -96,11 +100,29 @@ function getScoreBadgeClasses(score: number): string {
   return "border-border bg-muted text-muted-foreground";
 }
 
+function formatMatchTableDate(table: TableMatchResult["item"]["table"]): string {
+  if (isTableDateTbd(table) || !table.scheduled_at) {
+    return "Data a definir";
+  }
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Manaus",
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(table.scheduled_at));
+}
+
 export function PlayerMatchHub({
   currentUser,
   defaultAddress,
   matches,
+  tableMatches = [],
 }: PlayerMatchHubProps) {
+  const [entityView, setEntityView] = useState<EntityView>(
+    tableMatches.length > 0 ? "tables" : "players"
+  );
   const [activeTab, setActiveTab] = useState<MatchTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [dayFilter, setDayFilter] = useState<string>("all");
@@ -217,6 +239,33 @@ export function PlayerMatchHub({
     searchQuery,
   ]);
 
+  const filteredTableMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+
+    return tableMatches.filter((tm) => {
+      if (neighborhoodFilter !== "all") {
+        const tableBairro = normalizeNeighborhood(tm.item.table.neighborhood);
+        if (tableBairro !== neighborhoodFilter) return false;
+      }
+
+      if (q) {
+        const haystack = [
+          tm.item.table.title,
+          tm.item.table.description ?? "",
+          tm.item.table.neighborhood,
+          tm.item.hostName,
+          ...tm.item.games.map((g) => g.title),
+          ...tm.matchedCharacteristics,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+
+      return true;
+    });
+  }, [tableMatches, neighborhoodFilter, searchQuery]);
+
   const hasActiveFilters =
     searchQuery.trim().length > 0 ||
     dayFilter !== "all" ||
@@ -244,14 +293,15 @@ export function PlayerMatchHub({
           <div className="space-y-1">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
               <HeartHandshake className="size-3.5" />
-              Match de Jogadores
+              Match de Jogadores &amp; Mesas
             </span>
             <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
-              Jogadores compatíveis em Manaus
+              Mesas abertas e jogadores compatíveis em Manaus
             </h1>
             <p className="max-w-xl text-xs text-emerald-100/90 sm:text-sm">
-              Ordenados por horários disponíveis, temáticas/mecânicas (ou{" "}
-              <strong>Versátil</strong>) e jogos em comum.
+              Cruzamos seus horários, temáticas/mecânicas (ou{" "}
+              <strong>Versátil</strong>) e os jogos que você{" "}
+              <strong>quer jogar</strong> com mesas abertas e outros jogadores.
             </p>
           </div>
 
@@ -382,8 +432,429 @@ export function PlayerMatchHub({
         </CardContent>
       </Card>
 
-      {/* Abas de critério de Match + Filtros */}
-      <div className="space-y-4">
+      {/* Seletor segregado: Mesas Abertas vs Jogadores */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-0.5">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            Tipo de Match
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {entityView === "tables"
+              ? "Mesas com vagas abertas compatíveis com os jogos que você quer jogar, mecânicas e horários."
+              : "Jogadores em Manaus com horários, gostos e lista de jogos parecidos com os seus."}
+          </p>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Alternar entre matches de mesas abertas e jogadores"
+          className="inline-flex shrink-0 rounded-xl border border-border bg-muted/70 p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={entityView === "tables"}
+            onClick={() => setEntityView("tables")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all",
+              entityView === "tables"
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Dice5 className="size-3.5" />
+            Mesas Abertas
+            <Badge
+              variant="secondary"
+              className={cn(
+                "h-4 px-1.5 text-[10px]",
+                entityView === "tables" && "bg-white/20 text-white"
+              )}
+            >
+              {tableMatches.length}
+            </Badge>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={entityView === "players"}
+            onClick={() => setEntityView("players")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all",
+              entityView === "players"
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Users className="size-3.5" />
+            Jogadores
+            <Badge
+              variant="secondary"
+              className={cn(
+                "h-4 px-1.5 text-[10px]",
+                entityView === "players" && "bg-white/20 text-white"
+              )}
+            >
+              {matches.length}
+            </Badge>
+          </button>
+        </div>
+      </div>
+
+      {entityView === "tables" ? (
+        <div className="space-y-4">
+          <Card>
+            <CardContent className="grid gap-3 p-3.5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Título da mesa, jogo, mecânica ou anfitrião..."
+                  className="pl-9 text-xs"
+                />
+              </div>
+
+              <Select
+                value={neighborhoodFilter}
+                onValueChange={(val) => {
+                  if (val) setNeighborhoodFilter(val);
+                }}
+              >
+                <SelectTrigger className="w-full text-xs">
+                  <SelectValue>
+                    {neighborhoodFilter === "all"
+                      ? "Todos os bairros"
+                      : neighborhoodFilter}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os bairros</SelectItem>
+                  {MANAUS_ZONES_AND_NEIGHBORHOODS.map((group) => (
+                    <SelectGroup key={group.zone}>
+                      <SelectLabel>{group.zone}</SelectLabel>
+                      {group.neighborhoods.map((bairro) => (
+                        <SelectItem key={bairro} value={bairro}>
+                          {bairro}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  ))}
+                  <SelectGroup>
+                    <SelectLabel>Outros</SelectLabel>
+                    <SelectItem value="Outros">Outros</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+
+              {(searchQuery.trim().length > 0 || neighborhoodFilter !== "all") && (
+                <div className="flex items-center justify-end sm:col-span-2 lg:col-span-1">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    onClick={clearFilters}
+                    className="gap-1 text-muted-foreground"
+                  >
+                    <X className="size-3.5" />
+                    Limpar filtros
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {filteredTableMatches.length === 0 ? (
+            <Card className="border-dashed">
+              <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+                <Dice5 className="mb-2 size-9 text-muted-foreground/60" />
+                <p className="text-sm font-semibold text-foreground">
+                  Nenhuma mesa aberta encontrada com esses filtros
+                </p>
+                <p className="mt-1 max-w-md text-xs text-muted-foreground">
+                  Adicione jogos em &ldquo;Quero Jogar&rdquo; no seu perfil ou
+                  abra uma nova mesa para a galera de Manaus!
+                </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  {(searchQuery.trim().length > 0 ||
+                    neighborhoodFilter !== "all") && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={clearFilters}
+                    >
+                      Limpar filtros
+                    </Button>
+                  )}
+                  <Link
+                    href="/mesas/nova"
+                    className={cn(buttonVariants({ size: "sm" }), "gap-1.5")}
+                  >
+                    <PlusCircle className="size-3.5" />
+                    Abrir Mesa Agora
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {filteredTableMatches.map((tm) => {
+                const table = tm.item.table;
+                const category = table.category ?? "boardgame";
+                const diffInfo = DIFFICULTY_LABELS[table.difficulty];
+                const isTbd = isTableDateTbd(table);
+                const freeSeats = Math.max(
+                  0,
+                  table.max_players - tm.item.occupiedSeats
+                );
+
+                return (
+                  <Card
+                    key={table.id}
+                    className="flex flex-col justify-between overflow-hidden border-border transition-shadow hover:border-primary/40 hover:shadow-md"
+                  >
+                    <div>
+                      <CardHeader className="pb-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge className="gap-1 bg-amber-600 px-1.5 py-0 text-[10px] text-white">
+                                <Dice5 className="size-2.5" />
+                                Mesa Aberta
+                              </Badge>
+                              <Badge
+                                variant="outline"
+                                className="px-1.5 py-0 text-[10px]"
+                              >
+                                {category === "rpg" ? (
+                                  <span className="inline-flex items-center gap-1">
+                                    <Swords className="size-2.5 text-purple-500" />
+                                    {TABLE_CATEGORY_LABELS.rpg}
+                                  </span>
+                                ) : (
+                                  TABLE_CATEGORY_LABELS.boardgame
+                                )}
+                              </Badge>
+                              <Badge
+                                variant="outline"
+                                className="px-1.5 py-0 text-[10px]"
+                              >
+                                {diffInfo}
+                              </Badge>
+                            </div>
+
+                            <Link
+                              href={`/mesas/${table.id}`}
+                              className="line-clamp-2 block text-base font-bold text-foreground hover:text-primary hover:underline"
+                            >
+                              {table.title}
+                            </Link>
+
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                              <span className="inline-flex items-center gap-1 text-foreground/85">
+                                <MapPin className="size-3 text-primary" />
+                                {normalizeNeighborhood(table.neighborhood)}
+                              </span>
+                              {tm.sameNeighborhood ? (
+                                <Badge
+                                  variant="outline"
+                                  className="border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0 text-[10px] text-emerald-700 dark:text-emerald-300"
+                                >
+                                  Mesmo bairro
+                                </Badge>
+                              ) : tm.sameZone && tm.tableZone ? (
+                                <Badge
+                                  variant="outline"
+                                  className="border-sky-500/40 bg-sky-500/10 px-1.5 py-0 text-[10px] text-sky-700 dark:text-sky-300"
+                                >
+                                  {tm.tableZone}
+                                </Badge>
+                              ) : null}
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 text-right">
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "px-2.5 py-1 text-xs font-extrabold",
+                                getScoreBadgeClasses(tm.score)
+                              )}
+                            >
+                              {tm.score}% Match
+                            </Badge>
+                          </div>
+                        </div>
+                      </CardHeader>
+
+                      <CardContent className="space-y-3 pt-0 text-xs">
+                        {/* Jogos / Decidir na hora */}
+                        <div className="space-y-1.5 rounded-xl border border-border/80 bg-muted/25 p-2.5">
+                          <p className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+                            <Dice5 className="size-3.5 text-primary" />
+                            {tm.item.games.length > 0
+                              ? `Jogos da mesa (${tm.item.games.length})`
+                              : "Jogo em aberto (decidido na hora)"}
+                          </p>
+
+                          {tm.item.games.length > 0 ? (
+                            <div className="grid gap-1.5 sm:grid-cols-2">
+                              {tm.item.games.slice(0, 4).map((g) => {
+                                const isWant = tm.matchedWantGames.includes(
+                                  g.title
+                                );
+                                const isOwned = tm.matchedOwnedGames.includes(
+                                  g.title
+                                );
+                                return (
+                                  <div
+                                    key={g.id}
+                                    className="flex items-center gap-2 rounded-lg border border-border bg-card p-1.5"
+                                  >
+                                    <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded bg-muted/60 p-0.5">
+                                      {g.coverUrl ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                          src={g.coverUrl}
+                                          alt={g.title}
+                                          className="size-full object-contain"
+                                        />
+                                      ) : (
+                                        <Dice5 className="size-4 text-muted-foreground" />
+                                      )}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <p className="truncate text-[11px] font-semibold text-foreground">
+                                        {g.title}
+                                      </p>
+                                      {isWant ? (
+                                        <Badge
+                                          variant="outline"
+                                          className="mt-0.5 border-emerald-500/40 bg-emerald-500/15 px-1 py-0 text-[9px] text-emerald-800 dark:text-emerald-200"
+                                        >
+                                          Você quer jogar
+                                        </Badge>
+                                      ) : isOwned ? (
+                                        <Badge
+                                          variant="outline"
+                                          className="mt-0.5 border-sky-500/40 bg-sky-500/15 px-1 py-0 text-[9px] text-sky-800 dark:text-sky-200"
+                                        >
+                                          Na sua coleção
+                                        </Badge>
+                                      ) : g.mechanics.length > 0 ? (
+                                        <p className="truncate text-[9px] text-muted-foreground">
+                                          {g.mechanics.slice(0, 2).join(" • ")}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-muted-foreground">
+                              O grupo define o jogo na hora conforme o perfil dos participantes.
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Características, Mecânicas & Horário */}
+                        <div className="space-y-2 rounded-xl border border-border/80 bg-muted/25 p-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+                              <Calendar className="size-3.5 text-primary" />
+                              <span
+                                className={cn(
+                                  isTbd &&
+                                    "text-amber-700 dark:text-amber-300"
+                                )}
+                              >
+                                {formatMatchTableDate(table)}
+                              </span>
+                            </span>
+
+                            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              {freeSeats} {freeSeats === 1 ? "vaga" : "vagas"} (
+                              {tm.item.occupiedSeats}/{table.max_players})
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap gap-1">
+                            {tm.matchedDay && tm.matchedPeriod && (
+                              <Badge
+                                variant="outline"
+                                className="border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0 text-[10px] text-emerald-800 dark:text-emerald-200"
+                              >
+                                Bate com {tm.matchedDay} ({tm.matchedPeriod})
+                              </Badge>
+                            )}
+                            {tm.isDateTbd && (
+                              <Badge
+                                variant="outline"
+                                className="border-amber-500/40 bg-amber-500/15 px-1.5 py-0 text-[10px] text-amber-800 dark:text-amber-200"
+                              >
+                                Horário flexível a combinar
+                              </Badge>
+                            )}
+                            {tm.matchedCharacteristics.slice(0, 4).map((c) => (
+                              <Badge
+                                key={c}
+                                variant="outline"
+                                className="border-amber-500/40 bg-amber-500/10 px-1.5 py-0 text-[10px] text-amber-800 dark:text-amber-200"
+                              >
+                                {c}
+                              </Badge>
+                            ))}
+                            {tm.isMeVersatile && (
+                              <Badge className="bg-emerald-600 px-1.5 py-0 text-[10px] text-white">
+                                Versátil
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      </CardContent>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/20 px-4 py-2.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <PlayerAvatar
+                          name={tm.item.hostName}
+                          avatarUrl={tm.item.hostAvatarUrl}
+                          avatarPreset={tm.item.hostAvatarPreset}
+                          size="sm"
+                        />
+                        <span className="truncate text-xs text-muted-foreground">
+                          Anfitrião:{" "}
+                          <strong className="text-foreground">
+                            {tm.item.hostName}
+                          </strong>
+                        </span>
+                      </div>
+
+                      <Link
+                        href={`/mesas/${table.id}`}
+                        className={cn(
+                          buttonVariants({ size: "xs" }),
+                          "gap-1 font-semibold"
+                        )}
+                      >
+                        Ver Mesa &amp; Pedir Vaga
+                        <ArrowRight className="size-3.5" />
+                      </Link>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {/* Abas de critério de Match + Filtros */}
+          <div className="space-y-4">
         <Tabs
           value={activeTab}
           onValueChange={(val) => {
@@ -880,6 +1351,8 @@ export function PlayerMatchHub({
               </Card>
             );
           })}
+        </div>
+      )}
         </div>
       )}
     </div>

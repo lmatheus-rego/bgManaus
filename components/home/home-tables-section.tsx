@@ -16,6 +16,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DIFFICULTY_LABELS,
+  isTableDateTbd,
   TABLE_CATEGORY_LABELS,
   TABLE_STATUS_LABELS,
 } from "@/lib/constants/manaus";
@@ -27,7 +28,13 @@ interface HomeTablesSectionProps {
   tables: HomeTableItem[];
 }
 
-function formatDateTimeManaus(isoDate: string): string {
+function formatDateTimeManaus(table: {
+  scheduled_at: string | null;
+  date_tbd?: boolean;
+}): string {
+  if (isTableDateTbd(table)) {
+    return "Data a definir";
+  }
   try {
     return new Intl.DateTimeFormat("pt-BR", {
       timeZone: "America/Manaus",
@@ -36,9 +43,9 @@ function formatDateTimeManaus(isoDate: string): string {
       month: "short",
       hour: "2-digit",
       minute: "2-digit",
-    }).format(new Date(isoDate));
+    }).format(new Date(table.scheduled_at as string));
   } catch {
-    return isoDate;
+    return String(table.scheduled_at ?? "Data a definir");
   }
 }
 
@@ -187,8 +194,14 @@ export function HomeTablesSection({ tables }: HomeTablesSectionProps) {
                       <div className="space-y-1 text-xs text-muted-foreground">
                         <p className="inline-flex items-center gap-1.5 font-medium text-foreground">
                           <CalendarDays className="size-3.5 shrink-0 text-amber-400" />
-                          <span className="capitalize">
-                            {formatDateTimeManaus(table.scheduled_at)}
+                          <span
+                            className={cn(
+                              "capitalize",
+                              isTableDateTbd(table) &&
+                                "text-amber-700 dark:text-amber-300"
+                            )}
+                          >
+                            {formatDateTimeManaus(table)}
                           </span>
                         </p>
                         <p className="flex items-center gap-1.5">

@@ -223,7 +223,8 @@ export interface Database {
           host_id: string;
           title: string;
           description: string | null;
-          scheduled_at: string;
+          scheduled_at: string | null;
+          date_tbd?: boolean;
           estimated_duration_minutes: number | null;
           max_players: number;
           difficulty: TableDifficulty;
@@ -243,7 +244,8 @@ export interface Database {
           host_id: string;
           title: string;
           description?: string | null;
-          scheduled_at: string;
+          scheduled_at?: string | null;
+          date_tbd?: boolean;
           estimated_duration_minutes?: number | null;
           max_players: number;
           difficulty: TableDifficulty;
@@ -263,7 +265,8 @@ export interface Database {
           host_id?: string;
           title?: string;
           description?: string | null;
-          scheduled_at?: string;
+          scheduled_at?: string | null;
+          date_tbd?: boolean;
           estimated_duration_minutes?: number | null;
           max_players?: number;
           difficulty?: TableDifficulty;

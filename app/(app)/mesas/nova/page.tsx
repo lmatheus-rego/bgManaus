@@ -27,25 +27,33 @@ export default async function NovaMesaPage() {
   const defaultNeighborhood = profile?.neighborhood ?? undefined;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="space-y-1.5">
-        <Link
-          href="/mesas"
-          className={buttonVariants({
-            variant: "ghost",
-            size: "sm",
-            className: "-ml-2 gap-1.5 text-muted-foreground",
-          })}
-        >
-          <ArrowLeft className="size-4" />
-          Mesas
-        </Link>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          Nova Mesa
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Monte sua mesa de Board Game ou RPG em Manaus.
-        </p>
+    <div className="mx-auto max-w-3xl space-y-5">
+      <div className="bg-encontro-aguas relative overflow-hidden rounded-2xl border border-primary/30 p-5 text-white shadow-md">
+        <div
+          aria-hidden="true"
+          className="bg-marajoara-subtle pointer-events-none absolute inset-0 opacity-85"
+        />
+        <div className="relative z-10 space-y-2">
+          <Link
+            href="/mesas"
+            className={buttonVariants({
+              variant: "ghost",
+              size: "sm",
+              className:
+                "-ml-2 gap-1.5 text-emerald-100 hover:bg-white/10 hover:text-white",
+            })}
+          >
+            <ArrowLeft className="size-4" />
+            Voltar para Mesas
+          </Link>
+          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+            Criar Mesa Aberta
+          </h1>
+          <p className="text-xs text-emerald-100/90 sm:text-sm">
+            Escolha o jogo (ou deixe em aberto), defina data ou combine no chat
+            e chame jogadores em Manaus.
+          </p>
+        </div>
       </div>
 
       <CreateTableForm

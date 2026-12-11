@@ -21,6 +21,7 @@ import {
   formatBRL,
   GAME_TABLE_BASE_COLUMNS,
   GAME_TABLE_SAFE_COLUMNS,
+  isTableDateTbd,
   LISTING_TYPE_LABELS,
   MONTHS_PT,
 } from "@/lib/constants/manaus";
@@ -29,9 +30,12 @@ import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import {
   rankPlayerMatches,
+  rankTableMatches,
   type MatchGameItem,
   type MatchPlayerInput,
+  type MatchTableInput,
   type PlayerMatchResult,
+  type TableMatchResult,
 } from "@/lib/utils/player-match";
 import type {
   AnnualIndividualRanking,
@@ -71,6 +75,8 @@ interface TableGameJoinRow {
     id: string;
     title: string;
     cover_url: string | null;
+    mechanics: string[] | null;
+    weight: number | null;
   } | null;
 }
 
@@ -91,12 +97,24 @@ interface ProfileSummaryRow {
 async function fetchHomeTables(
   supabase: Awaited<ReturnType<typeof createClient>>
 ): Promise<GameTableSafe[]> {
+  const resWithTbd = await supabase
+    .from("game_tables")
+    .select(`${GAME_TABLE_SAFE_COLUMNS}, date_tbd, category, decide_on_spot`)
+    .in("status", ["open", "full"])
+    .order("created_at", { ascending: false })
+    .limit(16)
+    .returns<GameTableSafe[]>();
+
+  if (!resWithTbd.error && resWithTbd.data) {
+    return resWithTbd.data;
+  }
+
   const resFull = await supabase
     .from("game_tables")
     .select(`${GAME_TABLE_SAFE_COLUMNS}, category, decide_on_spot`)
     .in("status", ["open", "full"])
-    .order("scheduled_at", { ascending: false })
-    .limit(12)
+    .order("created_at", { ascending: false })
+    .limit(16)
     .returns<GameTableSafe[]>();
 
   if (!resFull.error && resFull.data) {
@@ -156,18 +174,31 @@ function getManausCurrentYearMonth(): { year: number; month: number } {
 function sortTablesUpcomingFirst(tables: GameTableSafe[]): GameTableSafe[] {
   const nowMs = Date.now();
   const upcoming = tables
-    .filter((t) => new Date(t.scheduled_at).getTime() >= nowMs)
+    .filter(
+      (t) =>
+        !isTableDateTbd(t) &&
+        t.scheduled_at &&
+        new Date(t.scheduled_at).getTime() >= nowMs
+    )
     .sort(
       (a, b) =>
-        new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime()
+        new Date(a.scheduled_at as string).getTime() -
+        new Date(b.scheduled_at as string).getTime()
     );
+  const tbd = tables.filter((t) => isTableDateTbd(t));
   const recent = tables
-    .filter((t) => new Date(t.scheduled_at).getTime() < nowMs)
+    .filter(
+      (t) =>
+        !isTableDateTbd(t) &&
+        t.scheduled_at &&
+        new Date(t.scheduled_at).getTime() < nowMs
+    )
     .sort(
       (a, b) =>
-        new Date(b.scheduled_at).getTime() - new Date(a.scheduled_at).getTime()
+        new Date(b.scheduled_at as string).getTime() -
+        new Date(a.scheduled_at as string).getTime()
     );
-  return [...upcoming, ...recent];
+  return [...upcoming, ...tbd, ...recent];
 }
 
 interface UserGameMatchRow {
@@ -179,6 +210,8 @@ interface UserGameMatchRow {
     id: string;
     title: string;
     cover_url: string | null;
+    mechanics: string[] | null;
+    weight: number | null;
   } | null;
 }
 
@@ -190,6 +223,7 @@ async function loadPortalHomeData() {
     isAuthenticated: false,
     needsProfileSetup: false,
     homeMatches: [] as PlayerMatchResult[],
+    homeTableMatches: [] as TableMatchResult[],
     upcomingEvents: [] as CommunityEvent[],
     tables: [] as HomeTableItem[],
     monthlyTop5: [] as HomeRankingPlayer[],
@@ -271,7 +305,7 @@ async function loadPortalHomeData() {
         ? supabase
             .from("user_games")
             .select(
-              "user_id, is_owned, want_to_play, is_favorite, game:games(id, title, cover_url)"
+              "user_id, is_owned, want_to_play, is_favorite, game:games(id, title, cover_url, mechanics, weight)"
             )
             .limit(2000)
         : Promise.resolve({ data: [] as UserGameMatchRow[] }),
@@ -291,7 +325,9 @@ async function loadPortalHomeData() {
         ? await Promise.all([
             supabase
               .from("table_games")
-              .select("table_id, game:games(id, title, cover_url)")
+              .select(
+                "table_id, game:games(id, title, cover_url, mechanics, weight)"
+              )
               .in("table_id", tableIds),
             supabase
               .from("table_participants")
@@ -333,11 +369,18 @@ async function loadPortalHomeData() {
       }
     }
 
+    const gamesByTable = new Map<
+      string,
+      Array<{
+        id: string;
+        title: string;
+        cover_url: string | null;
+        mechanics: string[] | null;
+        weight: number | null;
+      }>
+    >();
+
     if (rawTables.length > 0) {
-      const gamesByTable = new Map<
-        string,
-        Array<{ id: string; title: string; cover_url: string | null }>
-      >();
       for (const row of (tableGamesRes.data ?? []) as TableGameJoinRow[]) {
         if (!row.game) continue;
         const list = gamesByTable.get(row.table_id) ?? [];
@@ -420,6 +463,7 @@ async function loadPortalHomeData() {
     const allApprovedVenues = (venuesRes.data ?? []) as Venue[];
 
     let homeMatches: PlayerMatchResult[] = [];
+    let homeTableMatches: TableMatchResult[] = [];
     let needsProfileSetup = false;
 
     if (currentProfile) {
@@ -431,6 +475,8 @@ async function loadPortalHomeData() {
           gameId: row.game.id,
           title: row.game.title,
           coverUrl: row.game.cover_url,
+          mechanics: row.game.mechanics ?? [],
+          weight: row.game.weight ?? null,
           isOwned: row.is_owned,
           wantToPlay: row.want_to_play,
           isFavorite: row.is_favorite,
@@ -449,7 +495,24 @@ async function loadPortalHomeData() {
         games: gamesByUser.get(p.id) ?? [],
       }));
 
+      const openTablesInput: MatchTableInput[] = enrichedTables.map((et) => ({
+        table: et.table,
+        hostName: et.hostName,
+        hostUsername: et.hostUsername,
+        hostAvatarUrl: et.hostAvatarUrl,
+        hostAvatarPreset: et.hostAvatarPreset,
+        occupiedSeats: 1 + et.approvedCount,
+        games: (gamesByTable.get(et.table.id) ?? []).map((g) => ({
+          id: g.id,
+          title: g.title,
+          coverUrl: g.cover_url,
+          mechanics: g.mechanics ?? [],
+          weight: g.weight ?? null,
+        })),
+      }));
+
       homeMatches = rankPlayerMatches(meInput, candInputs).slice(0, 8);
+      homeTableMatches = rankTableMatches(meInput, openTablesInput).slice(0, 8);
       needsProfileSetup =
         (currentProfile.availability_days ?? []).length === 0 ||
         ((currentProfile.favorite_styles ?? []).length === 0 &&
@@ -460,6 +523,7 @@ async function loadPortalHomeData() {
       isAuthenticated: Boolean(currentProfile),
       needsProfileSetup,
       homeMatches,
+      homeTableMatches,
       upcomingEvents: allEvents,
       tables: enrichedTables.slice(0, 4),
       monthlyTop5,
@@ -479,6 +543,7 @@ export default async function DashboardHomePage() {
     isAuthenticated,
     needsProfileSetup,
     homeMatches,
+    homeTableMatches,
     upcomingEvents,
     tables,
     monthlyTop5,
@@ -499,10 +564,11 @@ export default async function DashboardHomePage() {
       {/* Faixa 1 — Carrossel no Topo */}
       <HomeHeroCarousel events={highlightedEvents} />
 
-      {/* Faixa 2 — Matches de Jogadores (do mais compatível ao menos compatível) */}
+      {/* Faixa 2 — Matches Segregados (Mesas Abertas vs Jogadores) */}
       <HomeMatchesSection
         isAuthenticated={isAuthenticated}
-        matches={homeMatches}
+        playerMatches={homeMatches}
+        tableMatches={homeTableMatches}
         needsProfileSetup={needsProfileSetup}
       />
 

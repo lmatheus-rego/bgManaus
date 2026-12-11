@@ -8,6 +8,7 @@ import {
   getNeighborhoodCoords,
   isValidManausNeighborhood,
   normalizeNeighborhood,
+  TABLE_DATE_TBD_SENTINEL,
 } from "@/lib/constants/manaus";
 import {
   broadcastSiteNotification,
@@ -49,16 +50,8 @@ const createTableSchema = z
       .trim()
       .max(2000, "A descrição deve ter no máximo 2000 caracteres.")
       .optional(),
-    scheduledAt: z
-      .string()
-      .trim()
-      .min(1, "Informe a data e o horário da mesa.")
-      .refine((value) => !Number.isNaN(new Date(value).getTime()), {
-        message: "Data e horário inválidos.",
-      })
-      .refine((value) => new Date(value).getTime() > Date.now() - 60_000, {
-        message: "Escolha uma data e horário futuros para a mesa.",
-      }),
+    scheduledAt: z.string().trim().nullable().optional(),
+    dateTbd: z.boolean().optional().default(false),
     estimatedDurationMinutes: z
       .number()
       .int("A duração estimada deve ser um número inteiro de minutos.")
@@ -104,6 +97,25 @@ const createTableSchema = z
       .default([]),
   })
   .superRefine((data, ctx) => {
+    if (!data.dateTbd) {
+      const rawDate = (data.scheduledAt ?? "").trim();
+      const parsedMs = rawDate ? new Date(rawDate).getTime() : Number.NaN;
+      if (!rawDate || Number.isNaN(parsedMs)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["scheduledAt"],
+          message:
+            "Informe a data e o horário da mesa ou marque 'Data a definir'.",
+        });
+      } else if (parsedMs <= Date.now() - 60_000) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["scheduledAt"],
+          message: "Escolha uma data e horário futuros para a mesa.",
+        });
+      }
+    }
+
     if (data.addressVisibility !== "neighborhood_only") {
       const address = (data.fullAddress ?? "").trim();
       if (address.length < 5) {
@@ -153,7 +165,8 @@ const sendMessageSchema = z.object({
 export interface CreateTableInput {
   title: string;
   description?: string;
-  scheduledAt: string;
+  scheduledAt?: string | null;
+  dateTbd?: boolean;
   estimatedDurationMinutes?: number | null;
   maxPlayers: number;
   difficulty: TableDifficulty;
@@ -191,7 +204,13 @@ export async function createTableAction(
   }
 
   const uniqueGameIds = Array.from(new Set(parsed.data.gameIds));
-  const scheduledIso = new Date(parsed.data.scheduledAt).toISOString();
+  const isDateTbd = Boolean(parsed.data.dateTbd);
+  const scheduledIso = isDateTbd
+    ? null
+    : new Date(parsed.data.scheduledAt as string).toISOString();
+  const sentinelIso = isDateTbd
+    ? TABLE_DATE_TBD_SENTINEL
+    : (scheduledIso as string);
   const normalizedNeighborhood = normalizeNeighborhood(parsed.data.neighborhood);
   const coords = getNeighborhoodCoords(normalizedNeighborhood);
   const addressVisibility: AddressVisibility = parsed.data.addressVisibility;
@@ -207,7 +226,7 @@ export async function createTableAction(
     host_id: user.id,
     title: parsed.data.title,
     description: parsed.data.description || null,
-    scheduled_at: scheduledIso,
+    scheduled_at: sentinelIso,
     estimated_duration_minutes: parsed.data.estimatedDurationMinutes ?? null,
     max_players: parsed.data.maxPlayers,
     difficulty: parsed.data.difficulty,
@@ -224,49 +243,68 @@ export async function createTableAction(
     longitude: coords.lng,
   };
 
-  const fullPayload = {
+  const fullLegacyPayload = {
     ...evolutionPayload,
     category: parsed.data.category,
     decide_on_spot: parsed.data.decideOnSpot || uniqueGameIds.length === 0,
   };
 
+  const fullTbdPayload = {
+    ...fullLegacyPayload,
+    scheduled_at: scheduledIso,
+    date_tbd: isDateTbd,
+  };
+
   let createdTableId: string | null = null;
   let lastError: { code?: string; message?: string } | null = null;
 
-  const attemptFull = await supabase
+  const attemptTbd = await supabase
     .from("game_tables")
-    .insert(fullPayload)
+    .insert(fullTbdPayload)
     .select(GAME_TABLE_SAFE_COLUMNS)
     .single();
 
-  if (attemptFull.data) {
-    createdTableId = attemptFull.data.id;
+  if (attemptTbd.data) {
+    createdTableId = attemptTbd.data.id;
   } else {
-    lastError = attemptFull.error;
+    lastError = attemptTbd.error;
 
-    if (isMissingColumnError(attemptFull.error)) {
-      const attemptEvolution = await supabase
-        .from("game_tables")
-        .insert(evolutionPayload)
-        .select(GAME_TABLE_SAFE_COLUMNS)
-        .single();
+    // Fallback caso migration 0008 (date_tbd / scheduled_at nullable) ainda não tenha sido aplicada
+    const attemptFull = await supabase
+      .from("game_tables")
+      .insert(fullLegacyPayload)
+      .select(GAME_TABLE_SAFE_COLUMNS)
+      .single();
 
-      if (attemptEvolution.data) {
-        createdTableId = attemptEvolution.data.id;
-      } else {
-        lastError = attemptEvolution.error;
+    if (attemptFull.data) {
+      createdTableId = attemptFull.data.id;
+    } else {
+      lastError = attemptFull.error;
 
-        if (isMissingColumnError(attemptEvolution.error)) {
-          const attemptBase = await supabase
-            .from("game_tables")
-            .insert(basePayload)
-            .select(GAME_TABLE_BASE_COLUMNS)
-            .single();
+      if (isMissingColumnError(attemptFull.error)) {
+        const attemptEvolution = await supabase
+          .from("game_tables")
+          .insert(evolutionPayload)
+          .select(GAME_TABLE_SAFE_COLUMNS)
+          .single();
 
-          if (attemptBase.data) {
-            createdTableId = attemptBase.data.id;
-          } else {
-            lastError = attemptBase.error;
+        if (attemptEvolution.data) {
+          createdTableId = attemptEvolution.data.id;
+        } else {
+          lastError = attemptEvolution.error;
+
+          if (isMissingColumnError(attemptEvolution.error)) {
+            const attemptBase = await supabase
+              .from("game_tables")
+              .insert(basePayload)
+              .select(GAME_TABLE_BASE_COLUMNS)
+              .single();
+
+            if (attemptBase.data) {
+              createdTableId = attemptBase.data.id;
+            } else {
+              lastError = attemptBase.error;
+            }
           }
         }
       }
@@ -313,7 +351,9 @@ export async function createTableAction(
     excludeUserId: user.id,
     type: "new_table",
     title: `Nova mesa aberta: ${parsed.data.title}`,
-    body: `${hostName} abriu uma mesa em ${normalizedNeighborhood} com ${parsed.data.maxPlayers} vagas.`,
+    body: `${hostName} abriu uma mesa em ${normalizedNeighborhood}${
+      isDateTbd ? " (data a definir)" : ""
+    } com ${parsed.data.maxPlayers} vagas.`,
     link: `/mesas/${createdTableId}`,
   });
 

@@ -9,7 +9,6 @@ import {
   Clock,
   Dice5,
   ExternalLink,
-  Heart,
   Loader2,
   Package,
   Scale,
@@ -39,19 +38,18 @@ interface LudotecaTabsProps {
   isOwnProfile: boolean;
 }
 
-type LudotecaTabValue = "owned" | "want_to_play" | "favorite" | "listings";
-type AddFlagValue = "owned" | "want_to_play" | "favorite";
+type LudotecaTabValue = "want_to_play" | "owned" | "listings";
+type AddFlagValue = "want_to_play" | "owned";
 
 const ADD_FLAG_LABELS: Record<AddFlagValue, string> = {
-  owned: "Tenho na Coleção",
   want_to_play: "Quero Jogar",
-  favorite: "Favorito",
+  owned: "Tenho na Coleção",
 };
 
 export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<LudotecaTabValue>("owned");
-  const [addTarget, setAddTarget] = useState<AddFlagValue>("owned");
+  const [activeTab, setActiveTab] = useState<LudotecaTabValue>("want_to_play");
+  const [addTarget, setAddTarget] = useState<AddFlagValue>("want_to_play");
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [isAdding, startAdding] = useTransition();
   const [, startMutating] = useTransition();
@@ -64,10 +62,6 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
     () => userGames.filter((item) => item.want_to_play),
     [userGames]
   );
-  const favoriteGames = useMemo(
-    () => userGames.filter((item) => item.is_favorite),
-    [userGames]
-  );
   const listedGames = useMemo(
     () => userGames.filter((item) => item.listing_type !== "none"),
     [userGames]
@@ -78,8 +72,7 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
     return userGames
       .filter((item) => {
         if (addTarget === "owned") return item.is_owned;
-        if (addTarget === "want_to_play") return item.want_to_play;
-        return item.is_favorite;
+        return item.want_to_play;
       })
       .map((item) => item.game_id);
   }, [userGames, addTarget]);
@@ -88,11 +81,7 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
     if (typeof value !== "string") return;
     const nextTab = value as LudotecaTabValue;
     setActiveTab(nextTab);
-    if (
-      nextTab === "owned" ||
-      nextTab === "want_to_play" ||
-      nextTab === "favorite"
-    ) {
+    if (nextTab === "owned" || nextTab === "want_to_play") {
       setAddTarget(nextTab);
     }
   }
@@ -119,7 +108,7 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
 
   function handleToggleFlag(
     item: UserGameWithGame,
-    field: "is_owned" | "want_to_play" | "is_favorite",
+    field: "is_owned" | "want_to_play",
     nextValue: boolean
   ) {
     const key = `${item.id}:${field}`;
@@ -144,9 +133,6 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
           want_to_play: nextValue
             ? "Adicionado em Quero Jogar"
             : "Removido de Quero Jogar",
-          is_favorite: nextValue
-            ? "Marcado como favorito"
-            : "Desmarcado dos favoritos",
         };
         toast.success(labelMap[field]);
         router.refresh();
@@ -381,38 +367,6 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
                         )}
                         Quero Jogar
                       </Button>
-
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        disabled={pendingKey === `${item.id}:is_favorite`}
-                        onClick={() =>
-                          handleToggleFlag(
-                            item,
-                            "is_favorite",
-                            !item.is_favorite
-                          )
-                        }
-                        className={cn(
-                          "gap-1",
-                          item.is_favorite &&
-                            "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25"
-                        )}
-                        title="Alternar Favorito"
-                      >
-                        {pendingKey === `${item.id}:is_favorite` ? (
-                          <Loader2 className="size-3 animate-spin" />
-                        ) : (
-                          <Heart
-                            className={cn(
-                              "size-3",
-                              item.is_favorite && "fill-current"
-                            )}
-                          />
-                        )}
-                        Favorito
-                      </Button>
                     </div>
 
                     <Button
@@ -446,8 +400,8 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
       <div className="flex flex-col gap-1">
         <p className="text-xs text-muted-foreground">
           {isOwnProfile
-            ? "Adicione ou gerencie sua coleção, quero jogar, favoritos e anúncios."
-            : "Coleção, lista de desejos, favoritos e anúncios."}
+            ? "Adicione jogos que você quer jogar (usados no Match!) ou que tem na coleção."
+            : "Jogos que quer jogar, coleção e anúncios no bazar."}
         </p>
       </div>
 
@@ -458,11 +412,11 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <Sparkles className="size-4 text-primary" />
-                Adicionar jogo rapidamente à ludoteca
+                Adicionar jogo rapidamente
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                {(["owned", "want_to_play", "favorite"] as const).map(
+                {(["want_to_play", "owned"] as const).map(
                   (flagOption) => (
                     <button
                       key={flagOption}
@@ -500,6 +454,14 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
       {/* Abas da Ludoteca */}
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList className="h-auto w-full flex-wrap justify-start gap-1 bg-muted/70 p-1">
+          <TabsTrigger value="want_to_play" className="gap-1.5 px-3 py-1.5">
+            <BookmarkPlus className="size-3.5" />
+            <span>Quero Jogar</span>
+            <Badge variant="secondary" className="ml-0.5 h-4 px-1.5 text-[10px]">
+              {wishlistGames.length}
+            </Badge>
+          </TabsTrigger>
+
           <TabsTrigger value="owned" className="gap-1.5 px-3 py-1.5">
             <Package className="size-3.5" />
             <span>Tenho na Coleção</span>
@@ -508,30 +470,24 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
             </Badge>
           </TabsTrigger>
 
-          <TabsTrigger value="want_to_play" className="gap-1.5 px-3 py-1.5">
-            <BookmarkPlus className="size-3.5" />
-            <span>Quero Jogar (Wishlist)</span>
-            <Badge variant="secondary" className="ml-0.5 h-4 px-1.5 text-[10px]">
-              {wishlistGames.length}
-            </Badge>
-          </TabsTrigger>
-
-          <TabsTrigger value="favorite" className="gap-1.5 px-3 py-1.5">
-            <Heart className="size-3.5" />
-            <span>Jogos Favoritos</span>
-            <Badge variant="secondary" className="ml-0.5 h-4 px-1.5 text-[10px]">
-              {favoriteGames.length}
-            </Badge>
-          </TabsTrigger>
-
           <TabsTrigger value="listings" className="gap-1.5 px-3 py-1.5">
             <ShoppingBag className="size-3.5" />
-            <span>Meus Anúncios</span>
+            <span>No Bazar</span>
             <Badge variant="secondary" className="ml-0.5 h-4 px-1.5 text-[10px]">
               {listedGames.length}
             </Badge>
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="want_to_play" className="mt-4">
+          {renderGameGrid(
+            wishlistGames,
+            "Nenhum jogo em Quero Jogar",
+            isOwnProfile
+              ? "Adicione títulos que você quer jogar — eles e suas mecânicas geram Matches com jogadores e mesas!"
+              : "Este jogador ainda não listou jogos que deseja jogar."
+          )}
+        </TabsContent>
 
         <TabsContent value="owned" className="mt-4">
           {renderGameGrid(
@@ -540,26 +496,6 @@ export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
             isOwnProfile
               ? "Use a busca acima para cadastrar os board games e RPGs da sua estante."
               : "Este jogador ainda não adicionou jogos à coleção."
-          )}
-        </TabsContent>
-
-        <TabsContent value="want_to_play" className="mt-4">
-          {renderGameGrid(
-            wishlistGames,
-            "Lista de desejos vazia",
-            isOwnProfile
-              ? "Adicione títulos que você tem curiosidade de conhecer nas mesas de Manaus."
-              : "Este jogador ainda não listou jogos que deseja jogar."
-          )}
-        </TabsContent>
-
-        <TabsContent value="favorite" className="mt-4">
-          {renderGameGrid(
-            favoriteGames,
-            "Nenhum jogo favorito marcado",
-            isOwnProfile
-              ? "Destaque aqueles jogos que sempre rendem partidas memoráveis."
-              : "Este jogador ainda não destacou seus jogos favoritos."
           )}
         </TabsContent>
 
