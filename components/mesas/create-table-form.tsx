@@ -24,6 +24,7 @@ import {
   DIFFICULTY_OPTIONS,
   MANAUS_ZONES_AND_NEIGHBORHOODS,
   TABLE_CATEGORY_OPTIONS,
+  TABLE_LOCATION_TBD,
   isValidManausNeighborhood,
   normalizeNeighborhood,
 } from "@/lib/constants/manaus";
@@ -108,6 +109,7 @@ export function CreateTableForm({
   const [maxPlayers, setMaxPlayers] = useState("4");
   const [difficulty, setDifficulty] = useState<TableDifficulty>("medium");
   const [neighborhood, setNeighborhood] = useState(initialNeighborhood);
+  const [locationTbd, setLocationTbd] = useState(false);
   const [addressVisibility, setAddressVisibility] =
     useState<AddressVisibility>("approved");
   const [fullAddress, setFullAddress] = useState("");
@@ -141,6 +143,16 @@ export function CreateTableForm({
       const next = !prev;
       if (next) {
         setScheduledAt("");
+      }
+      return next;
+    });
+  }
+
+  function handleToggleLocationTbd() {
+    setLocationTbd((prev) => {
+      const next = !prev;
+      if (next) {
+        setFullAddress("");
       }
       return next;
     });
@@ -195,10 +207,13 @@ export function CreateTableForm({
     }
 
     if (
+      !locationTbd &&
       addressVisibility !== "neighborhood_only" &&
       fullAddress.trim().length < 5
     ) {
-      toast.error("Informe o endereço completo (mínimo 5 caracteres).");
+      toast.error(
+        "Informe o endereço completo (mínimo 5 caracteres) ou deixe o endereço em aberto."
+      );
       return;
     }
 
@@ -215,10 +230,15 @@ export function CreateTableForm({
         difficulty,
         category,
         decideOnSpot: isDecideOnSpot,
-        neighborhood,
-        addressVisibility,
+        locationTbd,
+        neighborhood: locationTbd ? TABLE_LOCATION_TBD : neighborhood,
+        addressVisibility: locationTbd
+          ? "neighborhood_only"
+          : addressVisibility,
         fullAddress:
-          addressVisibility === "neighborhood_only" ? null : fullAddress,
+          locationTbd || addressVisibility === "neighborhood_only"
+            ? null
+            : fullAddress,
         gameIds: isDecideOnSpot ? [] : selectedGames.map((g) => g.id),
       });
 
@@ -527,140 +547,182 @@ export function CreateTableForm({
         </CardHeader>
 
         <CardContent className="space-y-4 pt-4">
-          <div className="space-y-1.5">
-            <Label>Bairro *</Label>
-            <Select
-              value={neighborhood}
-              onValueChange={(value) => {
-                if (value) setNeighborhood(value);
-              }}
-              disabled={isPending}
-            >
-              <SelectTrigger className="w-full sm:w-80">
-                <SelectValue>
-                  {(val: string | null) => val || "Selecione o bairro"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {MANAUS_ZONES_AND_NEIGHBORHOODS.map((group) => (
-                  <SelectGroup key={group.zone}>
-                    <SelectLabel className="text-xs font-semibold text-primary">
-                      {group.zone}
-                    </SelectLabel>
-                    {group.neighborhoods.map((bairro) => (
-                      <SelectItem key={bairro} value={bairro}>
-                        {bairro}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                ))}
-                <SelectGroup>
-                  <SelectLabel className="text-xs font-semibold text-primary">
-                    Outros
-                  </SelectLabel>
-                  <SelectItem value="Outros">Outros</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label>Privacidade do endereço *</Label>
-            <div
-              role="radiogroup"
-              aria-label="Privacidade do endereço"
-              className="grid gap-2 sm:grid-cols-3"
-            >
-              {COMPACT_VISIBILITY_OPTIONS.map((option) => {
-                const isSelected = addressVisibility === option.value;
-                const Icon =
-                  option.value === "approved"
-                    ? Lock
-                    : option.value === "neighborhood_only"
-                      ? EyeOff
-                      : Globe;
-
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    disabled={isPending}
-                    onClick={() => setAddressVisibility(option.value)}
-                    className={cn(
-                      "flex items-start gap-2.5 rounded-xl border p-3 text-left transition-all",
-                      isSelected
-                        ? "border-primary bg-primary/15 text-foreground ring-1 ring-primary/40"
-                        : "border-border bg-muted/20 text-muted-foreground hover:bg-muted/40 hover:text-foreground"
-                    )}
-                  >
-                    <Icon
-                      className={cn(
-                        "mt-0.5 size-4 shrink-0",
-                        isSelected ? "text-primary" : "text-muted-foreground"
-                      )}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-foreground sm:text-sm">
-                        {option.label}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {option.hint}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {addressVisibility !== "neighborhood_only" && (
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label htmlFor="table-full-address">
-                  {addressVisibility === "public"
-                    ? "Endereço público *"
-                    : "Endereço privado *"}
-                </Label>
-
-                {savedAddress ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    disabled={isPending}
-                    onClick={handleUseSavedAddress}
-                    className="gap-1.5 border-primary/40 bg-primary/10 text-primary hover:bg-primary/20"
-                  >
-                    <Home className="size-3" />
-                    Usar endereço salvo
-                  </Button>
-                ) : (
-                  <Link
-                    href="/meu-perfil"
-                    className="text-xs text-muted-foreground hover:text-primary hover:underline"
-                  >
-                    Salvar endereço no perfil
-                  </Link>
-                )}
+          <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <MapPin className="size-3.5 text-primary" />
+                  Local / Endereço a definir (combinar no chat)
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Deixe o bairro e o endereço em aberto para combinar com os participantes.
+                </p>
               </div>
 
-              <Input
-                id="table-full-address"
-                required
-                minLength={5}
-                maxLength={300}
-                placeholder={
-                  addressVisibility === "public"
-                    ? "Ex.: Av. Djalma Batista, 1661 — Luderia"
-                    : "Ex.: Rua Acre, 120, Bloco B, Apto 302"
-                }
-                value={fullAddress}
-                onChange={(e) => setFullAddress(e.target.value)}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={locationTbd}
                 disabled={isPending}
-              />
+                onClick={handleToggleLocationTbd}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all",
+                  locationTbd
+                    ? "border-amber-500 bg-amber-500 text-stone-950 shadow-xs"
+                    : "border-border bg-card text-foreground hover:border-primary/40"
+                )}
+              >
+                <MapPin className="size-3.5" />
+                Endereço a definir
+                {locationTbd && <CheckCircle2 className="size-3.5" />}
+              </button>
             </div>
+
+            {locationTbd && (
+              <p className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-900 dark:text-amber-200">
+                O local e o bairro ficarão em aberto para o grupo combinar no chat da mesa.
+              </p>
+            )}
+          </div>
+
+          {!locationTbd && (
+            <>
+              <div className="space-y-1.5">
+                <Label>Bairro *</Label>
+                <Select
+                  value={neighborhood}
+                  onValueChange={(value) => {
+                    if (value) setNeighborhood(value);
+                  }}
+                  disabled={isPending}
+                >
+                  <SelectTrigger className="w-full sm:w-80">
+                    <SelectValue>
+                      {(val: string | null) => val || "Selecione o bairro"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MANAUS_ZONES_AND_NEIGHBORHOODS.map((group) => (
+                      <SelectGroup key={group.zone}>
+                        <SelectLabel className="text-xs font-semibold text-primary">
+                          {group.zone}
+                        </SelectLabel>
+                        {group.neighborhoods.map((bairro) => (
+                          <SelectItem key={bairro} value={bairro}>
+                            {bairro}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    ))}
+                    <SelectGroup>
+                      <SelectLabel className="text-xs font-semibold text-primary">
+                        Outros
+                      </SelectLabel>
+                      <SelectItem value="Outros">Outros</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Privacidade do endereço *</Label>
+                <div
+                  role="radiogroup"
+                  aria-label="Privacidade do endereço"
+                  className="grid gap-2 sm:grid-cols-3"
+                >
+                  {COMPACT_VISIBILITY_OPTIONS.map((option) => {
+                    const isSelected = addressVisibility === option.value;
+                    const Icon =
+                      option.value === "approved"
+                        ? Lock
+                        : option.value === "neighborhood_only"
+                          ? EyeOff
+                          : Globe;
+
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        disabled={isPending}
+                        onClick={() => setAddressVisibility(option.value)}
+                        className={cn(
+                          "flex items-start gap-2.5 rounded-xl border p-3 text-left transition-all",
+                          isSelected
+                            ? "border-primary bg-primary/15 text-foreground ring-1 ring-primary/40"
+                            : "border-border bg-muted/20 text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+                        )}
+                      >
+                        <Icon
+                          className={cn(
+                            "mt-0.5 size-4 shrink-0",
+                            isSelected ? "text-primary" : "text-muted-foreground"
+                          )}
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-foreground sm:text-sm">
+                            {option.label}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {option.hint}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {addressVisibility !== "neighborhood_only" && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Label htmlFor="table-full-address">
+                      {addressVisibility === "public"
+                        ? "Endereço público *"
+                        : "Endereço privado *"}
+                    </Label>
+
+                    {savedAddress ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={isPending}
+                        onClick={handleUseSavedAddress}
+                        className="gap-1.5 border-primary/40 bg-primary/10 text-primary hover:bg-primary/20"
+                      >
+                        <Home className="size-3" />
+                        Usar endereço salvo
+                      </Button>
+                    ) : (
+                      <Link
+                        href="/meu-perfil"
+                        className="text-xs text-muted-foreground hover:text-primary hover:underline"
+                      >
+                        Salvar endereço no perfil
+                      </Link>
+                    )}
+                  </div>
+
+                  <Input
+                    id="table-full-address"
+                    required
+                    minLength={5}
+                    maxLength={300}
+                    placeholder={
+                      addressVisibility === "public"
+                        ? "Ex.: Av. Djalma Batista, 1661 — Luderia"
+                        : "Ex.: Rua Acre, 120, Bloco B, Apto 302"
+                    }
+                    value={fullAddress}
+                    onChange={(e) => setFullAddress(e.target.value)}
+                    disabled={isPending}
+                  />
+                </div>
+              )}
+            </>
           )}
         </CardContent>
       </Card>

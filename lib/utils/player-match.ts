@@ -1,6 +1,7 @@
 import {
   getManausZone,
   isTableDateTbd,
+  isTableLocationTbd,
   normalizeNeighborhood,
   VERSATILE_PREFERENCE,
 } from "@/lib/constants/manaus";
@@ -608,12 +609,19 @@ export function rankTableMatches(
       }
 
       // 4. Proximidade em Manaus
+      const isLocationTbd = isTableLocationTbd(table.neighborhood);
       const tableNeighborhood = normalizeNeighborhood(table.neighborhood);
-      const tableZone = getManausZone(tableNeighborhood);
+      const tableZone = isLocationTbd ? null : getManausZone(tableNeighborhood);
       const sameNeighborhood =
-        myNeighborhood !== "Outros" && myNeighborhood === tableNeighborhood;
+        !isLocationTbd &&
+        myNeighborhood !== "Outros" &&
+        myNeighborhood === tableNeighborhood;
       const sameZone = Boolean(myZone && tableZone && myZone === tableZone);
-      const locationBonus = sameNeighborhood ? 5 : sameZone ? 2 : 0;
+      const locationBonus = sameNeighborhood
+        ? 5
+        : sameZone || isLocationTbd
+          ? 2
+          : 0;
 
       const rawWeighted =
         gameMatchScore * 0.4 +

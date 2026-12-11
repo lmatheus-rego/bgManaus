@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DIFFICULTY_LABELS,
   isTableDateTbd,
+  isTableLocationTbd,
   TABLE_CATEGORY_LABELS,
   TABLE_STATUS_LABELS,
 } from "@/lib/constants/manaus";
@@ -206,15 +207,24 @@ export function HomeTablesSection({ tables }: HomeTablesSectionProps) {
                         </p>
                         <p className="flex items-center gap-1.5">
                           <MapPin className="size-3.5 shrink-0 text-primary" />
-                          <span className="truncate font-medium text-foreground/90">
-                            {table.neighborhood}
+                          <span
+                            className={cn(
+                              "truncate font-medium text-foreground/90",
+                              isTableLocationTbd(table.neighborhood) &&
+                                "text-amber-700 dark:text-amber-300"
+                            )}
+                          >
+                            {isTableLocationTbd(table.neighborhood)
+                              ? "Endereço a definir"
+                              : table.neighborhood}
                           </span>
                         </p>
-                        {hasPublicAddress && (
-                          <p className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-200">
-                            Local público: {table.public_address}
-                          </p>
-                        )}
+                        {!isTableLocationTbd(table.neighborhood) &&
+                          hasPublicAddress && (
+                            <p className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-200">
+                              Local público: {table.public_address}
+                            </p>
+                          )}
                       </div>
 
                       {games.length > 0 ? (

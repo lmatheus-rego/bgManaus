@@ -6,9 +6,11 @@ import {
   GAME_TABLE_BASE_COLUMNS,
   GAME_TABLE_SAFE_COLUMNS,
   getNeighborhoodCoords,
+  isTableLocationTbd,
   isValidManausNeighborhood,
   normalizeNeighborhood,
   TABLE_DATE_TBD_SENTINEL,
+  TABLE_LOCATION_TBD,
 } from "@/lib/constants/manaus";
 import {
   broadcastSiteNotification,
@@ -74,12 +76,8 @@ const createTableSchema = z
       .optional()
       .default("boardgame"),
     decideOnSpot: z.boolean().optional().default(false),
-    neighborhood: z
-      .string()
-      .trim()
-      .refine((value) => isValidManausNeighborhood(value), {
-        message: "Selecione um bairro válido de Manaus.",
-      }),
+    locationTbd: z.boolean().optional().default(false),
+    neighborhood: z.string().trim().optional().default(""),
     addressVisibility: z
       .enum(["public", "approved", "neighborhood_only"], {
         message: "Selecione uma opção válida de privacidade do endereço.",
@@ -116,15 +114,26 @@ const createTableSchema = z
       }
     }
 
-    if (data.addressVisibility !== "neighborhood_only") {
-      const address = (data.fullAddress ?? "").trim();
-      if (address.length < 5) {
+    if (!data.locationTbd) {
+      if (!isValidManausNeighborhood(data.neighborhood)) {
         ctx.addIssue({
           code: "custom",
-          path: ["fullAddress"],
+          path: ["neighborhood"],
           message:
-            "Informe o endereço completo da mesa (mínimo 5 caracteres).",
+            "Selecione um bairro válido de Manaus ou marque 'Local / Endereço a definir'.",
         });
+      }
+
+      if (data.addressVisibility !== "neighborhood_only") {
+        const address = (data.fullAddress ?? "").trim();
+        if (address.length < 5) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["fullAddress"],
+            message:
+              "Informe o endereço completo da mesa (mínimo 5 caracteres) ou deixe o endereço em aberto.",
+          });
+        }
       }
     }
   });
@@ -172,7 +181,8 @@ export interface CreateTableInput {
   difficulty: TableDifficulty;
   category?: TableCategory;
   decideOnSpot?: boolean;
-  neighborhood: string;
+  locationTbd?: boolean;
+  neighborhood?: string;
   addressVisibility?: AddressVisibility;
   fullAddress?: string | null;
   gameIds?: string[];
@@ -211,16 +221,25 @@ export async function createTableAction(
   const sentinelIso = isDateTbd
     ? TABLE_DATE_TBD_SENTINEL
     : (scheduledIso as string);
-  const normalizedNeighborhood = normalizeNeighborhood(parsed.data.neighborhood);
+  const isLocationTbd =
+    Boolean(parsed.data.locationTbd) ||
+    isTableLocationTbd(parsed.data.neighborhood);
+  const normalizedNeighborhood = isLocationTbd
+    ? TABLE_LOCATION_TBD
+    : normalizeNeighborhood(parsed.data.neighborhood);
   const coords = getNeighborhoodCoords(normalizedNeighborhood);
-  const addressVisibility: AddressVisibility = parsed.data.addressVisibility;
-  const trimmedAddress = (parsed.data.fullAddress ?? "").trim();
+  const addressVisibility: AddressVisibility = isLocationTbd
+    ? "neighborhood_only"
+    : parsed.data.addressVisibility;
+  const trimmedAddress = isLocationTbd
+    ? ""
+    : (parsed.data.fullAddress ?? "").trim();
   const fullAddressToSave =
-    addressVisibility === "neighborhood_only"
+    isLocationTbd || addressVisibility === "neighborhood_only"
       ? trimmedAddress || null
       : trimmedAddress;
   const publicAddressToSave =
-    addressVisibility === "public" ? trimmedAddress : null;
+    !isLocationTbd && addressVisibility === "public" ? trimmedAddress : null;
 
   const basePayload = {
     host_id: user.id,
@@ -231,12 +250,13 @@ export async function createTableAction(
     max_players: parsed.data.maxPlayers,
     difficulty: parsed.data.difficulty,
     neighborhood: normalizedNeighborhood,
-    full_address: fullAddressToSave,
+    full_address: fullAddressToSave ?? TABLE_LOCATION_TBD,
     status: "open" as const,
   };
 
   const evolutionPayload = {
     ...basePayload,
+    full_address: fullAddressToSave,
     address_visibility: addressVisibility,
     public_address: publicAddressToSave,
     latitude: coords.lat,
@@ -347,11 +367,15 @@ export async function createTableAction(
   const hostName =
     hostProfile?.full_name || hostProfile?.username || "Um jogador";
 
+  const locationText = isLocationTbd
+    ? "com local a definir"
+    : `em ${normalizedNeighborhood}`;
+
   await broadcastSiteNotification({
     excludeUserId: user.id,
     type: "new_table",
     title: `Nova mesa aberta: ${parsed.data.title}`,
-    body: `${hostName} abriu uma mesa em ${normalizedNeighborhood}${
+    body: `${hostName} abriu uma mesa ${locationText}${
       isDateTbd ? " (data a definir)" : ""
     } com ${parsed.data.maxPlayers} vagas.`,
     link: `/mesas/${createdTableId}`,

@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
+  isTableLocationTbd,
   normalizeNeighborhood,
   VERSATILE_PREFERENCE,
 } from "@/lib/constants/manaus";
@@ -249,8 +250,10 @@ export function HomeMatchesSection({
                           <p className="flex items-center gap-1 truncate text-muted-foreground">
                             <MapPin className="size-3 shrink-0 text-primary" />
                             <span className="truncate">
-                              {normalizeNeighborhood(table.neighborhood)} •{" "}
-                              {hostName}
+                              {isTableLocationTbd(table.neighborhood)
+                                ? "Endereço a definir"
+                                : normalizeNeighborhood(table.neighborhood)}{" "}
+                              • {hostName}
                             </span>
                           </p>
                         </div>

@@ -26,6 +26,7 @@ import {
   GAME_TABLE_BASE_COLUMNS,
   GAME_TABLE_SAFE_COLUMNS,
   isTableDateTbd,
+  isTableLocationTbd,
   TABLE_STATUS_LABELS,
 } from "@/lib/constants/manaus";
 import { createClient } from "@/lib/supabase/server";
@@ -306,8 +307,10 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
   const isApproved = myParticipationRow?.status === "approved";
   const canAccessChat = isHost || isApproved;
 
-  const addressVisibility: AddressVisibility =
-    table.address_visibility ?? "approved";
+  const isLocationTbd = isTableLocationTbd(table.neighborhood);
+  const addressVisibility: AddressVisibility = isLocationTbd
+    ? "neighborhood_only"
+    : (table.address_visibility ?? "approved");
   let resolvedAddress: string | null = null;
 
   if (addressVisibility === "public") {
@@ -422,23 +425,35 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
               >
                 {DIFFICULTY_LABELS[table.difficulty]}
               </Badge>
-              <Badge variant="secondary" className="gap-1">
-                <MapPin className="size-3 text-primary" />
-                {table.neighborhood}
-              </Badge>
-              <Badge
-                variant="outline"
-                className="gap-1 border-border bg-muted/40 text-muted-foreground"
-              >
-                {addressVisibility === "public" ? (
-                  <Globe className="size-3 text-emerald-400" />
-                ) : addressVisibility === "neighborhood_only" ? (
-                  <EyeOff className="size-3 text-amber-400" />
-                ) : (
-                  <Lock className="size-3 text-amber-400" />
-                )}
-                {ADDRESS_VISIBILITY_LABELS[addressVisibility]}
-              </Badge>
+              {isLocationTbd ? (
+                <Badge
+                  variant="outline"
+                  className="gap-1 border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200"
+                >
+                  <MapPin className="size-3" />
+                  Endereço a definir
+                </Badge>
+              ) : (
+                <>
+                  <Badge variant="secondary" className="gap-1">
+                    <MapPin className="size-3 text-primary" />
+                    {table.neighborhood}
+                  </Badge>
+                  <Badge
+                    variant="outline"
+                    className="gap-1 border-border bg-muted/40 text-muted-foreground"
+                  >
+                    {addressVisibility === "public" ? (
+                      <Globe className="size-3 text-emerald-400" />
+                    ) : addressVisibility === "neighborhood_only" ? (
+                      <EyeOff className="size-3 text-amber-400" />
+                    ) : (
+                      <Lock className="size-3 text-amber-400" />
+                    )}
+                    {ADDRESS_VISIBILITY_LABELS[addressVisibility]}
+                  </Badge>
+                </>
+              )}
             </div>
 
             <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
@@ -717,18 +732,30 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                 <span className="text-sm text-muted-foreground">
                   Bairro
                 </span>
-                <span className="text-sm font-semibold text-foreground">
-                  {table.neighborhood}
+                <span
+                  className={cn(
+                    "text-sm font-semibold text-foreground",
+                    isLocationTbd && "text-amber-700 dark:text-amber-300"
+                  )}
+                >
+                  {isLocationTbd ? "Endereço a definir" : table.neighborhood}
                 </span>
               </div>
 
-              {addressVisibility === "public" ? (
+              {isLocationTbd ? (
+                <div className="flex items-start gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5">
+                  <MapPin className="mt-0.5 size-4 shrink-0 text-amber-500" />
+                  <p className="text-xs leading-relaxed text-amber-900 dark:text-amber-200">
+                    O bairro e o endereço exato ficaram em aberto para o grupo combinar no chat da mesa.
+                  </p>
+                </div>
+              ) : addressVisibility === "public" ? (
                 <div className="space-y-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5">
                   <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-emerald-700 dark:text-emerald-300 uppercase">
                     <Globe className="size-4" />
                     Endereço público
                   </div>
-                  <p className="text-sm font-medium text-emerald-100">
+                  <p className="text-sm font-medium text-emerald-950 dark:text-emerald-100">
                     {resolvedAddress || table.neighborhood}
                   </p>
                 </div>
@@ -749,7 +776,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                     <LockOpen className="size-4" />
                     Endereço liberado
                   </div>
-                  <p className="text-sm font-medium text-emerald-100">
+                  <p className="text-sm font-medium text-emerald-950 dark:text-emerald-100">
                     {resolvedAddress}
                   </p>
                   <p className="flex items-center gap-1.5 text-xs text-emerald-700/85 dark:text-emerald-300/85">

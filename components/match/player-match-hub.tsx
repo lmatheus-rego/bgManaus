@@ -39,6 +39,7 @@ import {
   DAY_PERIODS_PT,
   DIFFICULTY_LABELS,
   isTableDateTbd,
+  isTableLocationTbd,
   MANAUS_ZONES_AND_NEIGHBORHOODS,
   MECHANICS_OPTIONS,
   normalizeNeighborhood,
@@ -654,9 +655,17 @@ export function PlayerMatchHub({
                             </Link>
 
                             <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                              <span className="inline-flex items-center gap-1 text-foreground/85">
+                              <span
+                                className={cn(
+                                  "inline-flex items-center gap-1 text-foreground/85",
+                                  isTableLocationTbd(table.neighborhood) &&
+                                    "font-medium text-amber-700 dark:text-amber-300"
+                                )}
+                              >
                                 <MapPin className="size-3 text-primary" />
-                                {normalizeNeighborhood(table.neighborhood)}
+                                {isTableLocationTbd(table.neighborhood)
+                                  ? "Endereço a definir"
+                                  : normalizeNeighborhood(table.neighborhood)}
                               </span>
                               {tm.sameNeighborhood ? (
                                 <Badge

@@ -17,6 +17,7 @@ import {
 import {
   DIFFICULTY_LABELS,
   isTableDateTbd,
+  isTableLocationTbd,
   TABLE_STATUS_LABELS,
 } from "@/lib/constants/manaus";
 import { cn } from "@/lib/utils";
@@ -300,32 +301,50 @@ export function MesasView({ tables }: MesasViewProps) {
                       )}
 
                       <div className="space-y-1.5 text-sm text-muted-foreground">
-                        <div className="flex items-center gap-2">
-                          <MapPin className="size-4 shrink-0 text-primary" />
-                          <span className="truncate font-medium text-foreground">
-                            {table.neighborhood}
-                          </span>
-                          <span className="text-xs">• Manaus</span>
-                        </div>
-
-                        {table.address_visibility === "public" &&
-                        table.public_address ? (
-                          <div className="flex items-start gap-2 text-xs text-emerald-700 dark:text-emerald-300">
-                            <Globe className="mt-0.5 size-3.5 shrink-0" />
-                            <span className="line-clamp-1">
-                              {table.public_address}
-                            </span>
-                          </div>
-                        ) : table.address_visibility === "neighborhood_only" ? (
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <EyeOff className="size-3.5 shrink-0 text-amber-400/90" />
-                            <span>Apenas bairro</span>
-                          </div>
+                        {isTableLocationTbd(table.neighborhood) ? (
+                          <>
+                            <div className="flex items-center gap-2">
+                              <MapPin className="size-4 shrink-0 text-primary" />
+                              <span className="truncate font-medium text-amber-700 dark:text-amber-300">
+                                Endereço a definir
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                              <EyeOff className="size-3.5 shrink-0 text-amber-400/90" />
+                              <span>Local a combinar no chat</span>
+                            </div>
+                          </>
                         ) : (
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <Lock className="size-3.5 shrink-0 text-amber-400/90" />
-                            <span>Endereço após aprovação</span>
-                          </div>
+                          <>
+                            <div className="flex items-center gap-2">
+                              <MapPin className="size-4 shrink-0 text-primary" />
+                              <span className="truncate font-medium text-foreground">
+                                {table.neighborhood}
+                              </span>
+                              <span className="text-xs">• Manaus</span>
+                            </div>
+
+                            {table.address_visibility === "public" &&
+                            table.public_address ? (
+                              <div className="flex items-start gap-2 text-xs text-emerald-700 dark:text-emerald-300">
+                                <Globe className="mt-0.5 size-3.5 shrink-0" />
+                                <span className="line-clamp-1">
+                                  {table.public_address}
+                                </span>
+                              </div>
+                            ) : table.address_visibility ===
+                              "neighborhood_only" ? (
+                              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <EyeOff className="size-3.5 shrink-0 text-amber-400/90" />
+                                <span>Apenas bairro</span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <Lock className="size-3.5 shrink-0 text-amber-400/90" />
+                                <span>Endereço após aprovação</span>
+                              </div>
+                            )}
+                          </>
                         )}
 
                         <div className="flex items-center gap-2">

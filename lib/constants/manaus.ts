@@ -183,9 +183,27 @@ export const NEIGHBORHOOD_ALIASES: Record<string, ManausNeighborhood> = {
   Vieiralves: "Nossa Senhora das Graças",
 };
 
+export const TABLE_LOCATION_TBD = "A definir" as const;
+
+export function isTableLocationTbd(
+  neighborhood: string | null | undefined
+): boolean {
+  const trimmed = (neighborhood ?? "").trim().toLowerCase();
+  return (
+    trimmed === "" ||
+    trimmed === "a definir" ||
+    trimmed === "local a definir" ||
+    trimmed === "endereço a definir" ||
+    trimmed === "endereco a definir"
+  );
+}
+
 export function normalizeNeighborhood(value: string | null | undefined): string {
   if (!value) return "Outros";
   const trimmed = value.trim();
+  if (isTableLocationTbd(trimmed)) {
+    return TABLE_LOCATION_TBD;
+  }
   if (trimmed in NEIGHBORHOOD_ALIASES) {
     return NEIGHBORHOOD_ALIASES[trimmed];
   }
