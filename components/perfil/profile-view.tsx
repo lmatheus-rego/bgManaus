@@ -112,23 +112,25 @@ export function ProfileView({
   return (
     <div className="space-y-5">
       {/* Cabeçalho Compacto do Jogador */}
-      <Card className="overflow-hidden border-border">
-        <div className="bg-encontro-aguas bg-marajoara-subtle h-20 sm:h-24" />
-        <CardContent className="-mt-12 space-y-4 pb-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex items-end gap-3.5">
-              <PlayerAvatar
-                name={displayName}
-                avatarUrl={profile.avatar_url}
-                avatarPreset={profile.avatar_preset}
-                size="lg"
-                className="size-20 shrink-0 border-4 border-card shadow-md sm:size-24"
-                fallbackClassName="text-xl"
-              />
+      <Card className="gap-0 overflow-hidden border-border py-0">
+        <div className="bg-encontro-aguas bg-marajoara-subtle h-14 sm:h-16" />
+        <CardContent className="space-y-4 pt-3.5 pb-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3.5">
+              <div className="-mt-9 shrink-0 sm:-mt-10">
+                <PlayerAvatar
+                  name={displayName}
+                  avatarUrl={profile.avatar_url}
+                  avatarPreset={profile.avatar_preset}
+                  size="lg"
+                  className="!size-16 border-4 border-card shadow-md sm:!size-20"
+                  fallbackClassName="text-lg sm:text-xl"
+                />
+              </div>
 
-              <div className="min-w-0 space-y-1 pb-0.5">
+              <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <h1 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                  <h1 className="break-words text-lg font-bold tracking-tight text-foreground sm:text-2xl">
                     {displayName}
                   </h1>
                   {roleBadge && (
