@@ -199,6 +199,14 @@ export function isValidManausNeighborhood(value: string): boolean {
   );
 }
 
+export function getManausZone(neighborhood: string | null | undefined): string | null {
+  const normalized = normalizeNeighborhood(neighborhood);
+  const found = MANAUS_ZONES_AND_NEIGHBORHOODS.find((group) =>
+    (group.neighborhoods as readonly string[]).includes(normalized)
+  );
+  return found?.zone ?? null;
+}
+
 /**
  * Coordenadas geográficas aproximadas (lat, lng) dos 63 bairros de Manaus
  * para plotagem no mapa comunitário sem expor endereços privados.
@@ -409,42 +417,33 @@ export const GAME_CONDITIONS = [
   "Com marcas de uso",
 ] as const;
 
+export const VERSATILE_PREFERENCE = "Versátil (Joga de tudo)" as const;
+
 export const MECHANICS_OPTIONS = [
-  "Alocação de Trabalhadores",
-  "Construção de Baralho",
-  "Controle de Área",
+  VERSATILE_PREFERENCE,
+  "Estratégia & Recursos",
   "Cooperativo",
-  "Dedução Social",
-  "Draft de Cartas",
-  "Gestão de Mão",
-  "Gestão de Recursos",
-  "Investigação",
-  "Leilão",
-  "Movimento em Grade",
-  "Narrativa Compartilhada",
-  "Negociação",
-  "Roleplay / Interpretação",
-  "Rolagem de Dados",
-  "Seleção de Ações",
-  "Sistema D20",
-  "Tile Placement",
-  "Vaza / Truco",
+  "Cartas & Baralho",
+  "Dedução & Blefe",
+  "Controle de Área",
+  "Dados & Sorte",
+  "Negociação & Leilão",
+  "Investigação & Narrativa",
+  "Roleplay & RPG",
 ] as const;
 
 export const STYLES_OPTIONS = [
-  "Eurogame",
-  "Ameritrash",
-  "Party Game",
-  "Familiar",
+  VERSATILE_PREFERENCE,
+  "Eurogame (Estratégia)",
+  "Temático / Ameritrash",
+  "Familiar & Party",
   "RPG de Mesa",
-  "One-Shot RPG",
-  "Campanha de RPG",
-  "Abstrato",
-  "Wargame",
-  "Deckbuilder",
+  "Cooperativo",
+  "Card Game / Deckbuilder",
   "Dungeon Crawler",
+  "Abstrato & Rápido",
+  "Wargame & Conflito",
   "Solo",
-  "Card Game",
 ] as const;
 
 export const HOBBY_TIME_OPTIONS = [

@@ -892,41 +892,6 @@ export interface Database {
           },
         ];
       };
-      user_ludopedia_connections: {
-        Row: {
-          user_id: string;
-          ludopedia_user_id: string | null;
-          ludopedia_username: string | null;
-          access_token: string;
-          connected_at: string;
-          last_synced_at: string | null;
-        };
-        Insert: {
-          user_id: string;
-          ludopedia_user_id?: string | null;
-          ludopedia_username?: string | null;
-          access_token: string;
-          connected_at?: string;
-          last_synced_at?: string | null;
-        };
-        Update: {
-          user_id?: string;
-          ludopedia_user_id?: string | null;
-          ludopedia_username?: string | null;
-          access_token?: string;
-          connected_at?: string;
-          last_synced_at?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "user_ludopedia_connections_user_id_fkey";
-            columns: ["user_id"];
-            isOneToOne: true;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
     };
     Views: {
       v_monthly_individual_ranking: {
@@ -1027,8 +992,6 @@ export type NotificationItem =
 export type PlaySession = Database["public"]["Tables"]["play_sessions"]["Row"];
 export type PlaySessionPlayer =
   Database["public"]["Tables"]["play_session_players"]["Row"];
-export type UserLudopediaConnection =
-  Database["public"]["Tables"]["user_ludopedia_connections"]["Row"];
 
 export type MonthlyIndividualRanking =
   Database["public"]["Views"]["v_monthly_individual_ranking"]["Row"];

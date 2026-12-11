@@ -32,17 +32,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatBRL, LISTING_TYPE_LABELS } from "@/lib/constants/manaus";
 import { cn } from "@/lib/utils";
 import type { Game } from "@/types/database";
-import {
-  ImportCollectionDialog,
-  type LudopediaConnectionSummary,
-} from "./import-collection-dialog";
 import type { UserGameWithGame } from "./types";
 
 interface LudotecaTabsProps {
   userGames: UserGameWithGame[];
   isOwnProfile: boolean;
-  ludopediaOAuthEnabled?: boolean;
-  ludopediaConnection?: LudopediaConnectionSummary | null;
 }
 
 type LudotecaTabValue = "owned" | "want_to_play" | "favorite" | "listings";
@@ -54,12 +48,7 @@ const ADD_FLAG_LABELS: Record<AddFlagValue, string> = {
   favorite: "Favorito",
 };
 
-export function LudotecaTabs({
-  userGames,
-  isOwnProfile,
-  ludopediaOAuthEnabled = false,
-  ludopediaConnection = null,
-}: LudotecaTabsProps) {
+export function LudotecaTabs({ userGames, isOwnProfile }: LudotecaTabsProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<LudotecaTabValue>("owned");
   const [addTarget, setAddTarget] = useState<AddFlagValue>("owned");
@@ -454,24 +443,17 @@ export function LudotecaTabs({
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-foreground">
             Ludoteca
           </h2>
           <p className="text-sm text-muted-foreground">
             {isOwnProfile
-              ? "Gerencie sua coleção, importe sua lista da Ludopedia, defina favoritos e anúncios."
+              ? "Gerencie sua coleção, lista de desejos, favoritos e anúncios ativos no bazar."
               : "Jogos da coleção, lista de desejos, favoritos e anúncios disponíveis."}
           </p>
         </div>
-
-        {isOwnProfile && (
-          <ImportCollectionDialog
-            ludopediaOAuthEnabled={ludopediaOAuthEnabled}
-            ludopediaConnection={ludopediaConnection}
-          />
-        )}
       </div>
 
       {/* Campo rápido de busca e adição (somente dono do perfil) */}

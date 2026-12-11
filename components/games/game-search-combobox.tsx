@@ -16,7 +16,10 @@ import {
   createManualGameAction,
   ensureGameInCatalogAction,
 } from "@/actions/games";
-import { MECHANICS_OPTIONS } from "@/lib/constants/manaus";
+import {
+  MECHANICS_OPTIONS,
+  VERSATILE_PREFERENCE,
+} from "@/lib/constants/manaus";
 import type { Game } from "@/types/database";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -492,7 +495,9 @@ export function GameSearchCombobox({
             <div className="space-y-1.5">
               <Label>Mecânicas / Estilo</Label>
               <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto rounded-lg border border-border p-2">
-                {MECHANICS_OPTIONS.map((mech) => {
+                {MECHANICS_OPTIONS.filter(
+                  (mech) => mech !== VERSATILE_PREFERENCE
+                ).map((mech) => {
                   const selected = manualMechanics.includes(mech);
                   return (
                     <button

@@ -8,6 +8,7 @@ import {
   Dice5,
   Dices,
   Heart,
+  HeartHandshake,
   Hourglass,
   Lock,
   MapPin,
@@ -27,7 +28,6 @@ import { cn } from "@/lib/utils";
 import { formatDurationHuman } from "@/lib/utils/play-timer-storage";
 import type { Profile } from "@/types/database";
 import { EditProfileDialog } from "./edit-profile-dialog";
-import type { LudopediaConnectionSummary } from "./import-collection-dialog";
 import { InlineProfileEditor } from "./inline-profile-editor";
 import { LudotecaTabs } from "./ludoteca-tabs";
 import type {
@@ -46,8 +46,6 @@ interface ProfileViewProps {
   isOwnProfile: boolean;
   defaultAddress?: string | null;
   playStats?: ProfilePlayStats;
-  ludopediaOAuthEnabled?: boolean;
-  ludopediaConnection?: LudopediaConnectionSummary | null;
 }
 
 const ROLE_BADGE_MAP: Record<
@@ -78,8 +76,6 @@ export function ProfileView({
     distinctGames: 0,
     wins: 0,
   },
-  ludopediaOAuthEnabled = false,
-  ludopediaConnection = null,
 }: ProfileViewProps) {
   const displayName = profile.full_name || profile.username;
   const neighborhoodLabel = normalizeNeighborhood(profile.neighborhood);
@@ -633,13 +629,40 @@ export function ProfileView({
         </CardContent>
       </Card>
 
+      {isOwnProfile && (
+        <Card className="border-amber-500/30 bg-gradient-to-r from-primary/5 via-card to-amber-500/5">
+          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                <HeartHandshake className="size-5" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-foreground">
+                  Match de Jogadores em Manaus
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Veja quem tem os mesmos horários disponíveis, temáticas/mecânicas
+                  parecidas (ou perfil Versátil) e jogos em comum com você.
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/match"
+              className={cn(
+                buttonVariants({ variant: "default", size: "sm" }),
+                "gap-1.5 self-start sm:self-auto"
+              )}
+            >
+              <HeartHandshake className="size-4" />
+              Ver Meus Matches
+            </Link>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Ludoteca Interativa em 4 Abas */}
-      <LudotecaTabs
-        userGames={userGames}
-        isOwnProfile={isOwnProfile}
-        ludopediaOAuthEnabled={ludopediaOAuthEnabled}
-        ludopediaConnection={ludopediaConnection}
-      />
+      <LudotecaTabs userGames={userGames} isOwnProfile={isOwnProfile} />
     </div>
   );
 }

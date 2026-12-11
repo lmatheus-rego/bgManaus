@@ -1,8 +1,7 @@
 -- =============================================================================
--- Mesa Aberta Manaus — Migration 0007: Diário de Partidas (Timer) & Ludopedia
+-- Mesa Aberta Manaus — Migration 0007: Diário de Partidas (Cronômetro)
 -- =============================================================================
--- Adiciona registro de partidas com cronômetro (estilo Ludohall) e suporte a
--- conexão OAuth oficial da Ludopedia para sincronização de coleção.
+-- Adiciona registro de partidas com cronômetro (estilo Ludohall).
 -- Idempotente: segura para reexecução no SQL Editor do Supabase.
 
 -- -----------------------------------------------------------------------------
@@ -144,27 +143,3 @@ CREATE POLICY "play_session_players_delete_own" ON public.play_session_players
 GRANT SELECT ON public.play_session_players TO anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.play_session_players TO authenticated;
 GRANT ALL PRIVILEGES ON public.play_session_players TO service_role;
-
--- -----------------------------------------------------------------------------
--- 3. CONEXÃO OAUTH LUDOPEDIA POR JOGADOR (user_ludopedia_connections)
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.user_ludopedia_connections (
-  user_id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
-  ludopedia_user_id TEXT,
-  ludopedia_username TEXT,
-  access_token TEXT NOT NULL,
-  connected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  last_synced_at TIMESTAMPTZ
-);
-
-ALTER TABLE public.user_ludopedia_connections ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "user_ludopedia_connections_own_all" ON public.user_ludopedia_connections;
-CREATE POLICY "user_ludopedia_connections_own_all" ON public.user_ludopedia_connections
-  FOR ALL TO authenticated
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
-
-REVOKE ALL ON public.user_ludopedia_connections FROM anon;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_ludopedia_connections TO authenticated;
-GRANT ALL PRIVILEGES ON public.user_ludopedia_connections TO service_role;

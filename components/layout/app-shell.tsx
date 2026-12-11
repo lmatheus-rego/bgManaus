@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarDays,
+  HeartHandshake,
   Home,
   LogOut,
   MapPin,
@@ -51,6 +52,7 @@ interface AppShellProps {
 const PORTAL_NAV_ITEMS = [
   { href: "/", label: "Início", icon: Home },
   { href: "/mesas", label: "Mesas", icon: Users },
+  { href: "/match", label: "Match", icon: HeartHandshake },
   { href: "/partidas", label: "Partidas", icon: Timer },
   { href: "/bazar", label: "Bazar", icon: ShoppingBag },
   { href: "/ranking", label: "Ranking LABG", icon: Trophy },
@@ -403,6 +405,16 @@ export function AppShell({
           <span>Mesas</span>
         </Link>
         <Link
+          href="/match"
+          className={cn(
+            "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors",
+            isActivePath("/match") ? "text-primary" : "text-muted-foreground"
+          )}
+        >
+          <HeartHandshake className="size-4" />
+          <span>Match</span>
+        </Link>
+        <Link
           href="/partidas"
           className={cn(
             "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors",
@@ -421,16 +433,6 @@ export function AppShell({
         >
           <ShoppingBag className="size-4" />
           <span>Bazar</span>
-        </Link>
-        <Link
-          href="/ranking"
-          className={cn(
-            "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors",
-            isActivePath("/ranking") ? "text-primary" : "text-muted-foreground"
-          )}
-        >
-          <Trophy className="size-4" />
-          <span>LABG</span>
         </Link>
         <Link
           href={isAuthenticated ? "/meu-perfil" : "/login"}

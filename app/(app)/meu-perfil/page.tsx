@@ -10,7 +10,6 @@ import {
   getCurrentUserAndProfile,
   getMyPrivateAddress,
 } from "@/lib/supabase/profile";
-import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -72,28 +71,10 @@ export default async function MeuPerfilPage() {
     );
   }
 
-  const ludopediaOAuthEnabled = Boolean(
-    process.env.LUDOPEDIA_APP_ID?.trim() &&
-      process.env.LUDOPEDIA_APP_KEY?.trim()
-  );
-
-  const supabase = await createClient();
-  const [details, defaultAddress, ludopediaRes] = await Promise.all([
+  const [details, defaultAddress] = await Promise.all([
     loadProfileDetails(profile.id),
     getMyPrivateAddress(profile.id),
-    supabase
-      .from("user_ludopedia_connections")
-      .select("ludopedia_username, last_synced_at")
-      .eq("user_id", profile.id)
-      .maybeSingle(),
   ]);
-
-  const ludopediaConnection = ludopediaRes.data
-    ? {
-        username: ludopediaRes.data.ludopedia_username,
-        lastSyncedAt: ludopediaRes.data.last_synced_at,
-      }
-    : null;
 
   return (
     <ProfileView
@@ -105,8 +86,6 @@ export default async function MeuPerfilPage() {
       isOwnProfile={true}
       defaultAddress={defaultAddress}
       playStats={details.playStats}
-      ludopediaOAuthEnabled={ludopediaOAuthEnabled}
-      ludopediaConnection={ludopediaConnection}
     />
   );
 }

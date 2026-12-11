@@ -38,6 +38,7 @@ import {
   MECHANICS_OPTIONS,
   normalizeNeighborhood,
   STYLES_OPTIONS,
+  VERSATILE_PREFERENCE,
   WEEKDAYS_PT,
 } from "@/lib/constants/manaus";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -636,10 +637,15 @@ export function ProfileEditForm({
         </div>
       </div>
 
-      {/* Tipos / Estilos Favoritos */}
+      {/* Tipos / Temáticas Favoritas */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label>Tipos de Jogos Favoritos</Label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <Label>Temáticas &amp; Estilos Favoritos</Label>
+            <p className="text-[11px] text-muted-foreground">
+              Usado para gerar seu Match de jogadores com gostos compatíveis.
+            </p>
+          </div>
           <span className="text-xs text-muted-foreground">
             {favoriteStyles.length} selecionado(s)
           </span>
@@ -647,6 +653,7 @@ export function ProfileEditForm({
         <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-background/60 p-3">
           {STYLES_OPTIONS.map((style) => {
             const selected = favoriteStyles.includes(style);
+            const isVersatile = style === VERSATILE_PREFERENCE;
             return (
               <button
                 key={style}
@@ -656,12 +663,17 @@ export function ProfileEditForm({
                 }
                 disabled={isPending}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                  "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
                   selected
-                    ? "border-amber-500 bg-amber-500 text-stone-950"
-                    : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+                    ? isVersatile
+                      ? "border-emerald-500 bg-emerald-600 text-white shadow-xs"
+                      : "border-amber-500 bg-amber-500 text-stone-950"
+                    : isVersatile
+                      ? "border-emerald-500/45 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                      : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
+                {isVersatile && <Sparkles className="size-3" />}
                 {style}
               </button>
             );
@@ -671,8 +683,14 @@ export function ProfileEditForm({
 
       {/* Mecânicas Favoritas */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label>Mecânicas Favoritas</Label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <Label>Mecânicas Favoritas</Label>
+            <p className="text-[11px] text-muted-foreground">
+              Escolha as que você mais curte ou marque &ldquo;Versátil (Joga de
+              tudo)&rdquo;.
+            </p>
+          </div>
           <span className="text-xs text-muted-foreground">
             {favoriteMechanics.length} selecionada(s)
           </span>
@@ -680,6 +698,7 @@ export function ProfileEditForm({
         <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-background/60 p-3">
           {MECHANICS_OPTIONS.map((mech) => {
             const selected = favoriteMechanics.includes(mech);
+            const isVersatile = mech === VERSATILE_PREFERENCE;
             return (
               <button
                 key={mech}
@@ -693,12 +712,15 @@ export function ProfileEditForm({
                 }
                 disabled={isPending}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                  "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
                   selected
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+                    ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                    : isVersatile
+                      ? "border-primary/45 bg-primary/10 text-primary hover:bg-primary/20"
+                      : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
+                {isVersatile && <Sparkles className="size-3" />}
                 {mech}
               </button>
             );

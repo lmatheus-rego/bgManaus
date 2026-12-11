@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CalendarDays,
   Dice5,
+  HeartHandshake,
   MapPin,
   PlusCircle,
   ShoppingBag,
@@ -447,6 +448,17 @@ export default async function DashboardHomePage() {
                   <span className="flex items-center gap-2.5">
                     <Users className="size-4 text-primary" />
                     Criar Mesa Presencial
+                  </span>
+                  <ArrowRight className="size-4 text-muted-foreground" />
+                </Link>
+
+                <Link
+                  href="/match"
+                  className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-emerald-500/40 hover:bg-muted/60"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <HeartHandshake className="size-4 text-emerald-600 dark:text-emerald-400" />
+                    Match de Jogadores
                   </span>
                   <ArrowRight className="size-4 text-muted-foreground" />
                 </Link>
