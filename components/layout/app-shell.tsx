@@ -9,6 +9,7 @@ import {
   LogOut,
   MapPin,
   MessageSquare,
+  Plus,
   ShieldCheck,
   ShoppingBag,
   Store,
@@ -105,6 +106,16 @@ export function AppShell({
                   />
                 )}
                 <Link
+                  href="/mesas/nova"
+                  className={cn(
+                    buttonVariants({ size: "sm" }),
+                    "hidden gap-1.5 font-semibold sm:inline-flex"
+                  )}
+                >
+                  <Plus className="size-4" />
+                  <span>Nova Mesa</span>
+                </Link>
+                <Link
                   href="/mensagens"
                   className={cn(
                     buttonVariants({ variant: "ghost", size: "sm" }),
@@ -123,7 +134,7 @@ export function AppShell({
                   >
                     <Badge
                       variant="outline"
-                      className="gap-1 border-amber-500/40 bg-amber-500/15 text-amber-700 hover:bg-amber-500/25 dark:text-amber-300"
+                      className="gap-1 border-blue-600/35 bg-blue-600/10 text-blue-800 hover:bg-blue-600/20 dark:text-blue-200"
                     >
                       <ShieldCheck className="size-3.5" />
                       {isAdmin ? "Admin" : "Organizador"}
@@ -274,7 +285,7 @@ export function AppShell({
         </div>
 
         {/* Faixa 2: Barra de Navegação Portal (Desktop) */}
-        <div className="hidden border-t border-border/70 bg-background/60 md:block">
+        <div className="hidden border-t border-border/70 bg-background/70 md:block">
           <nav
             aria-label="Navegação principal"
             className="mx-auto flex h-11 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8"
@@ -290,8 +301,8 @@ export function AppShell({
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all",
                       active
-                        ? "bg-primary/15 text-primary shadow-2xs"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                        ? "bg-primary text-primary-foreground shadow-xs"
+                        : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                     )}
                   >
                     <Icon className="size-4" />
@@ -305,8 +316,8 @@ export function AppShell({
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all",
                     isActivePath("/meu-perfil")
-                      ? "bg-primary/15 text-primary shadow-2xs"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                   )}
                 >
                   <User className="size-4" />
@@ -315,10 +326,52 @@ export function AppShell({
               )}
             </div>
 
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300/90">
-              <MapPin className="size-3.5" />
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-900/80 dark:text-blue-300/90">
+              <MapPin className="size-3.5 text-primary" />
               Manaus / AM
             </span>
+          </nav>
+        </div>
+
+        {/* Faixa 2 (Mobile): Pílulas horizontais para acesso direto a todas as seções */}
+        <div className="border-t border-border/70 bg-background/85 md:hidden">
+          <nav
+            aria-label="Acesso rápido às seções"
+            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-3 py-2"
+          >
+            {PORTAL_NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = isActivePath(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all",
+                    active
+                      ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                      : "border-border bg-card text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Icon className="size-3.5" />
+                  {item.label}
+                </Link>
+              );
+            })}
+            {isAuthenticated && (
+              <Link
+                href="/mensagens"
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all",
+                  isActivePath("/mensagens")
+                    ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <MessageSquare className="size-3.5" />
+                Mensagens
+              </Link>
+            )}
           </nav>
         </div>
       </header>
@@ -331,84 +384,84 @@ export function AppShell({
       </main>
 
       {/* Footer Desktop */}
-      <footer className="hidden border-t border-border bg-card/70 py-5 text-xs text-muted-foreground md:block">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
-          <p>
+      <footer className="hidden border-t border-border bg-card/80 py-5 text-xs text-muted-foreground md:block">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <p className="font-medium text-foreground/85">
             Mesa Aberta Manaus — Board Games &amp; RPG em Manaus/AM • Parceria
             LABG (Liga Amazonense de Board Game).
           </p>
-          <p>Mesas presenciais • Bazar • Ranking LABG • Luderias</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {PORTAL_NAV_ITEMS.slice(1).map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="transition-colors hover:text-primary"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
         </div>
       </footer>
 
       {/* Cronômetro flutuante de partida em andamento */}
       <FloatingTimerBar />
 
-      {/* Bottom Navigation Mobile */}
+      {/* Bottom Navigation Mobile (5 atalhos ergonômicos) */}
       <nav
         aria-label="Navegação móvel"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border bg-card/95 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card/95 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:hidden"
       >
         <Link
           href="/"
           className={cn(
-            "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors",
+            "flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-semibold transition-colors",
             isActivePath("/") ? "text-primary" : "text-muted-foreground"
           )}
         >
-          <Home className="size-4" />
+          <Home className="size-5" />
           <span>Início</span>
         </Link>
         <Link
           href="/mesas"
           className={cn(
-            "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors",
+            "flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-semibold transition-colors",
             isActivePath("/mesas") ? "text-primary" : "text-muted-foreground"
           )}
         >
-          <Users className="size-4" />
+          <Users className="size-5" />
           <span>Mesas</span>
         </Link>
         <Link
           href="/match"
           className={cn(
-            "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors",
+            "flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-semibold transition-colors",
             isActivePath("/match") ? "text-primary" : "text-muted-foreground"
           )}
         >
-          <HeartHandshake className="size-4" />
+          <HeartHandshake className="size-5" />
           <span>Match</span>
         </Link>
         <Link
-          href="/partidas"
+          href="/lugares"
           className={cn(
-            "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors",
-            isActivePath("/partidas") ? "text-primary" : "text-muted-foreground"
+            "flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-semibold transition-colors",
+            isActivePath("/lugares") ? "text-primary" : "text-muted-foreground"
           )}
         >
-          <Timer className="size-4" />
-          <span>Partidas</span>
-        </Link>
-        <Link
-          href="/bazar"
-          className={cn(
-            "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors",
-            isActivePath("/bazar") ? "text-primary" : "text-muted-foreground"
-          )}
-        >
-          <ShoppingBag className="size-4" />
-          <span>Bazar</span>
+          <Store className="size-5" />
+          <span>Lugares</span>
         </Link>
         <Link
           href={isAuthenticated ? "/meu-perfil" : "/login"}
           className={cn(
-            "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors",
+            "flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-semibold transition-colors",
             isActivePath("/meu-perfil") || isActivePath("/login")
               ? "text-primary"
               : "text-muted-foreground"
           )}
         >
-          <User className="size-4" />
+          <User className="size-5" />
           <span>{isAuthenticated ? "Perfil" : "Entrar"}</span>
         </Link>
       </nav>

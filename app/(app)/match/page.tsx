@@ -4,7 +4,10 @@ import { HeartHandshake, LogIn, UserPlus } from "lucide-react";
 import { PlayerMatchHub } from "@/components/match/player-match-hub";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { GAME_TABLE_SAFE_COLUMNS } from "@/lib/constants/manaus";
+import {
+  GAME_TABLE_SAFE_COLUMNS,
+  isTablePastOrExpired,
+} from "@/lib/constants/manaus";
 import {
   getCurrentUserAndProfile,
   getMyPrivateAddress,
@@ -149,6 +152,8 @@ export default async function MatchPage() {
       .returns<GameTableSafe[]>();
     openTables = fallbackTablesRes.data ?? [];
   }
+
+  openTables = openTables.filter((t) => !isTablePastOrExpired(t));
 
   const profileById = new Map<string, Profile>(
     ((profilesRes.data ?? []) as Profile[]).map((p) => [p.id, p])

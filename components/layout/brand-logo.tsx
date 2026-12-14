@@ -28,7 +28,7 @@ export function BrandLogo({
       <img
         src="/logo-mesa-aberta.png"
         alt="Mesa Aberta Manaus"
-        className={cn("shrink-0 object-contain drop-shadow-sm", imageSize)}
+        className={cn("shrink-0 rounded-md object-contain drop-shadow-sm", imageSize)}
       />
 
       {showText && (
@@ -44,7 +44,7 @@ export function BrandLogo({
             )}
           >
             Mesa Aberta{" "}
-            <span className="text-primary dark:text-amber-400">Manaus</span>
+            <span className="text-primary">Manaus</span>
           </span>
           {showSubtitle && (
             <span className="hidden text-[11px] font-medium text-muted-foreground sm:block">

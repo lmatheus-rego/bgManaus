@@ -944,7 +944,7 @@ export function PartidasHub({
                 />
                 <div className="relative z-10 flex flex-col items-center justify-between gap-4 sm:flex-row">
                   <div className="space-y-1 text-center sm:text-left">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                       <span
                         className={cn(
                           "size-2 rounded-full",
@@ -964,7 +964,7 @@ export function PartidasHub({
                     <p className="font-mono text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl">
                       {formatDurationHMS(elapsedSeconds)}
                     </p>
-                    <p className="text-xs text-emerald-100/85">
+                    <p className="text-xs text-white/90">
                       O contador continua rodando mesmo se você navegar pelo
                       site.
                     </p>

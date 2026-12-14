@@ -292,14 +292,14 @@ export function PlayerMatchHub({
         />
         <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
               <HeartHandshake className="size-3.5" />
               Match de Jogadores &amp; Mesas
             </span>
             <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
               Mesas abertas e jogadores compatíveis em Manaus
             </h1>
-            <p className="max-w-xl text-xs text-emerald-100/90 sm:text-sm">
+            <p className="max-w-xl text-xs text-white/90 sm:text-sm">
               Cruzamos seus horários, temáticas/mecânicas (ou{" "}
               <strong>Versátil</strong>) e os jogos que você{" "}
               <strong>quer jogar</strong> com mesas abertas e outros jogadores.

@@ -15,14 +15,21 @@ export const VENUE_SERVICE_BADGES: Record<
     className: "border-sky-500/35 bg-sky-500/15 text-sky-700 dark:text-sky-300",
   },
   jogatina: {
-    shortLabel: "Espaço para Jogar",
+    shortLabel: "Luderia / Jogar",
     label: "Espaço para Jogar / Luderia",
-    className: "border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300",
+    className: "border-primary/35 bg-primary/10 text-primary",
+  },
+  cardgame: {
+    shortLabel: "Card Games",
+    label: "Card Games / TCG",
+    className:
+      "border-blue-600/35 bg-blue-600/10 text-blue-800 dark:text-blue-200",
   },
   rpg: {
     shortLabel: "RPG",
     label: "Mesas de RPG",
-    className: "border-violet-500/35 bg-violet-500/15 text-violet-300",
+    className:
+      "border-violet-500/35 bg-violet-500/15 text-violet-700 dark:text-violet-300",
   },
 };
 
@@ -31,7 +38,8 @@ export function isVenueService(value: string): value is VenueService {
     value === "venda" ||
     value === "aluguel" ||
     value === "jogatina" ||
-    value === "rpg"
+    value === "rpg" ||
+    value === "cardgame"
   );
 }
 

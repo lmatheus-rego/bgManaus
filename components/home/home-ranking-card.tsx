@@ -40,13 +40,13 @@ export function HomeRankingCard({
   const activeEntries = period === "monthly" ? monthlyTop5 : annualTop5;
 
   return (
-    <Card className="border-amber-500/25">
+    <Card className="border-border">
       <CardHeader className="space-y-3 pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-1">
             <Badge
               variant="outline"
-              className="border-amber-500/40 bg-amber-500/15 text-[10px] font-bold tracking-wide text-amber-700 dark:text-amber-300 uppercase"
+              className="border-blue-600/35 bg-blue-600/10 text-[10px] font-bold tracking-wide text-blue-800 dark:text-blue-200 uppercase"
             >
               LABG • Liga Amazonense
             </Badge>

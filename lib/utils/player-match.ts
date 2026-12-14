@@ -2,6 +2,7 @@ import {
   getManausZone,
   isTableDateTbd,
   isTableLocationTbd,
+  isTablePastOrExpired,
   normalizeNeighborhood,
   VERSATILE_PREFERENCE,
 } from "@/lib/constants/manaus";
@@ -513,15 +514,12 @@ export function rankTableMatches(
 
   const myNeighborhood = normalizeNeighborhood(me.profile.neighborhood);
   const myZone = getManausZone(myNeighborhood);
-  const nowMs = Date.now();
 
   const results: TableMatchResult[] = tables
     .filter((item) => {
       if (item.table.status !== "open") return false;
       if (item.table.host_id === me.profile.id) return false;
-      if (isTableDateTbd(item.table)) return true;
-      if (!item.table.scheduled_at) return true;
-      return new Date(item.table.scheduled_at).getTime() >= nowMs - 3600_000;
+      return !isTablePastOrExpired(item.table);
     })
     .map((item) => {
       const { table, games } = item;

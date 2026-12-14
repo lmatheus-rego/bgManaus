@@ -6,6 +6,7 @@ import {
   GAME_TABLE_BASE_COLUMNS,
   GAME_TABLE_SAFE_COLUMNS,
   isTableDateTbd,
+  isTablePastOrExpired,
   isValidManausNeighborhood,
   NEIGHBORHOOD_ALIASES,
   normalizeNeighborhood,
@@ -162,6 +163,8 @@ export default async function MesasPage({ searchParams }: MesasPageProps) {
           }
         }
       }
+
+      tables = tables.filter((t) => !isTablePastOrExpired(t));
 
       if (tables.length > 0) {
         const tableIds = tables.map((t) => t.id);

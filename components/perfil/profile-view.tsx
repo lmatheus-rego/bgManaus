@@ -13,6 +13,7 @@ import {
   Hourglass,
   Lock,
   MapPin,
+  MessageSquare,
   ShieldCheck,
   Sparkles,
   Timer,
@@ -58,12 +59,12 @@ const ROLE_BADGE_MAP: Record<
   organizer: {
     label: "Organizador LABG",
     className:
-      "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+      "border-blue-600/35 bg-blue-600/10 text-blue-800 dark:text-blue-200",
   },
   admin: {
     label: "Admin",
     className:
-      "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300",
+      "border-primary/40 bg-primary/15 text-primary",
   },
 };
 
@@ -143,7 +144,7 @@ export function ProfileView({
                     </Badge>
                   )}
                   {isVersatile && (
-                    <Badge className="gap-1 bg-emerald-600 text-[10px] text-white">
+                    <Badge className="gap-1 bg-blue-700 text-[10px] text-white">
                       <Sparkles className="size-2.5" />
                       Versátil
                     </Badge>
@@ -169,13 +170,24 @@ export function ProfileView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 sm:pb-0.5">
-              {isOwnProfile && (
+              {isOwnProfile ? (
                 <EditProfileDialog
                   profile={profile}
                   defaultAddress={defaultAddress}
                   triggerLabel="Editar Perfil"
                   triggerVariant="default"
                 />
+              ) : (
+                <Link
+                  href={`/mensagens?user=${profile.id}`}
+                  className={cn(
+                    buttonVariants({ variant: "default", size: "sm" }),
+                    "gap-1.5 font-semibold"
+                  )}
+                >
+                  <MessageSquare className="size-3.5" />
+                  Enviar Mensagem
+                </Link>
               )}
               <Link
                 href="/match"

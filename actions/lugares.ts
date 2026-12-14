@@ -15,7 +15,13 @@ import type {
   VenueStatus,
 } from "@/types/database";
 
-const VENUE_SERVICE_VALUES = ["venda", "aluguel", "jogatina", "rpg"] as const;
+const VENUE_SERVICE_VALUES = [
+  "venda",
+  "aluguel",
+  "jogatina",
+  "rpg",
+  "cardgame",
+] as const;
 
 function normalizeOptionalInstagram(raw: string | null | undefined): string | null {
   if (!raw) return null;

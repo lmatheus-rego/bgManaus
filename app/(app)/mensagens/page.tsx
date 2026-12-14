@@ -8,9 +8,9 @@ import type { Game, Message, Profile } from "@/types/database";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Mensagens | BG Manaus",
+  title: "Mensagens",
   description:
-    "Caixa de entrada para negociações privadas de venda e troca no Bazar de Manaus.",
+    "Caixa de entrada para conversas diretas e negociações privadas no Bazar de Manaus.",
 };
 
 interface MensagensPageProps {
@@ -29,13 +29,21 @@ export default async function MensagensPage({
   const requestedListingId =
     typeof params.listing === "string" ? params.listing : undefined;
 
+  const redirectParams = new URLSearchParams();
+  if (requestedUserId) redirectParams.set("user", requestedUserId);
+  if (requestedListingId) redirectParams.set("listing", requestedListingId);
+  const redirectQuery = redirectParams.toString();
+  const redirectTarget = redirectQuery
+    ? `/mensagens?${redirectQuery}`
+    : "/mensagens";
+
   const hasSupabaseEnv = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
 
   if (!hasSupabaseEnv) {
-    redirect("/login?redirect=/mensagens");
+    redirect(`/login?redirect=${encodeURIComponent(redirectTarget)}`);
   }
 
   const supabase = await createClient();
@@ -44,7 +52,7 @@ export default async function MensagensPage({
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login?redirect=/mensagens");
+    redirect(`/login?redirect=${encodeURIComponent(redirectTarget)}`);
   }
 
   const { data: rawMessages } = await supabase

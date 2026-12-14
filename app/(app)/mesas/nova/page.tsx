@@ -40,7 +40,7 @@ export default async function NovaMesaPage() {
               variant: "ghost",
               size: "sm",
               className:
-                "-ml-2 gap-1.5 text-emerald-100 hover:bg-white/10 hover:text-white",
+                "-ml-2 gap-1.5 text-white/90 hover:bg-white/15 hover:text-white",
             })}
           >
             <ArrowLeft className="size-4" />
@@ -49,7 +49,7 @@ export default async function NovaMesaPage() {
           <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
             Criar Mesa Aberta
           </h1>
-          <p className="text-xs text-emerald-100/90 sm:text-sm">
+          <p className="text-xs text-white/90 sm:text-sm">
             Escolha o jogo (ou deixe em aberto), defina data ou combine no chat
             e chame jogadores em Manaus.
           </p>

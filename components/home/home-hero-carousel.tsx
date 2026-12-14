@@ -52,7 +52,7 @@ const SLIDE_DURATION_MS = 6500;
 const TICK_INTERVAL_MS = 50;
 
 const EVENT_SLIDE_GRADIENT =
-  "linear-gradient(125deg, #2c1638 0%, #581c3a 55%, #7c2d12 100%)";
+  "linear-gradient(125deg, #7f0d1b 0%, #991b1b 52%, #1e3a5f 100%)";
 
 const FEATURE_SLIDES: FeatureSlideConfig[] = [
   {
@@ -63,14 +63,14 @@ const FEATURE_SLIDES: FeatureSlideConfig[] = [
     description:
       "Monte partidas de Board Games e RPG no seu bairro com vagas e chat em tempo real.",
     imageSrc: "/banners/banner-mesas.jpg",
-    imageAlt: "Ilustração de mesa de board games e dados de RPG na Amazônia",
+    imageAlt: "Ilustração de mesa de board games e dados de RPG no Amazonas",
     backgroundGradient:
-      "linear-gradient(125deg, #0d3320 0%, #195935 55%, #0f3d26 100%)",
-    badgeClassName: "border-emerald-300/40 bg-emerald-400/20 text-emerald-100",
+      "linear-gradient(125deg, #880d1e 0%, #c8102e 52%, #1e3a5f 100%)",
+    badgeClassName: "border-white/35 bg-white/15 text-white",
     primaryCta: {
       label: "Criar Mesa",
       href: "/mesas/nova",
-      className: "bg-amber-500 text-stone-950 hover:bg-amber-400",
+      className: "bg-white text-slate-950 hover:bg-slate-100",
       icon: PlusCircle,
     },
     secondaryCta: {
@@ -89,12 +89,12 @@ const FEATURE_SLIDES: FeatureSlideConfig[] = [
     imageSrc: "/banners/banner-match.jpg",
     imageAlt: "Ilustração de match entre jogadores de tabuleiro",
     backgroundGradient:
-      "linear-gradient(125deg, #2e1065 0%, #5b21b6 55%, #7c3aed 100%)",
-    badgeClassName: "border-fuchsia-300/40 bg-fuchsia-400/20 text-fuchsia-100",
+      "linear-gradient(125deg, #172554 0%, #1e3a8a 55%, #991b2e 100%)",
+    badgeClassName: "border-blue-200/40 bg-blue-300/20 text-blue-50",
     primaryCta: {
       label: "Ver Meus Matches",
       href: "/match",
-      className: "bg-amber-400 text-stone-950 hover:bg-amber-300",
+      className: "bg-white text-slate-950 hover:bg-slate-100",
       icon: HeartHandshake,
     },
     secondaryCta: {
@@ -113,12 +113,12 @@ const FEATURE_SLIDES: FeatureSlideConfig[] = [
     imageSrc: "/banners/banner-partidas.jpg",
     imageAlt: "Ilustração de cronômetro de partida e troféu de vencedor",
     backgroundGradient:
-      "linear-gradient(125deg, #0a2e38 0%, #0e5a6d 55%, #0f766e 100%)",
-    badgeClassName: "border-cyan-300/40 bg-cyan-400/20 text-cyan-100",
+      "linear-gradient(125deg, #0f172a 0%, #1e3a5f 55%, #b91c1c 100%)",
+    badgeClassName: "border-blue-200/40 bg-blue-300/20 text-blue-50",
     primaryCta: {
       label: "Abrir Cronômetro",
       href: "/partidas",
-      className: "bg-cyan-300 text-stone-950 hover:bg-cyan-200",
+      className: "bg-white text-slate-950 hover:bg-slate-100",
       icon: Timer,
     },
     icon: Timer,
@@ -133,12 +133,12 @@ const FEATURE_SLIDES: FeatureSlideConfig[] = [
     imageSrc: "/banners/banner-bazar.jpg",
     imageAlt: "Ilustração de bazar e troca de jogos e livros de RPG",
     backgroundGradient:
-      "linear-gradient(125deg, #5c2408 0%, #9a3412 55%, #c2410c 100%)",
-    badgeClassName: "border-amber-300/40 bg-amber-400/20 text-amber-100",
+      "linear-gradient(125deg, #7f1d1d 0%, #b91c1c 58%, #334155 100%)",
+    badgeClassName: "border-red-200/40 bg-white/15 text-white",
     primaryCta: {
       label: "Abrir Bazar",
       href: "/bazar",
-      className: "bg-amber-400 text-stone-950 hover:bg-amber-300",
+      className: "bg-white text-slate-950 hover:bg-slate-100",
       icon: ShoppingBag,
     },
     icon: ShoppingBag,
@@ -153,12 +153,12 @@ const FEATURE_SLIDES: FeatureSlideConfig[] = [
     imageSrc: "/banners/banner-lugares.jpg",
     imageAlt: "Ilustração de luderia aconchegante em Manaus",
     backgroundGradient:
-      "linear-gradient(125deg, #172554 0%, #1e3a8a 55%, #0369a1 100%)",
-    badgeClassName: "border-sky-300/40 bg-sky-400/20 text-sky-100",
+      "linear-gradient(125deg, #0f294a 0%, #1d4ed8 55%, #1e293b 100%)",
+    badgeClassName: "border-blue-200/40 bg-blue-300/20 text-blue-50",
     primaryCta: {
       label: "Explorar Lugares",
       href: "/lugares",
-      className: "bg-sky-300 text-stone-950 hover:bg-sky-200",
+      className: "bg-white text-slate-950 hover:bg-slate-100",
       icon: Store,
     },
     icon: Store,

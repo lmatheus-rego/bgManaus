@@ -130,7 +130,7 @@ export function VenuesBoard({
       {/* Cabeçalho */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-3">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-300">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
             <Store className="size-5" />
           </div>
           <div>
@@ -443,7 +443,7 @@ export function VenuesBoard({
                         rel="noopener noreferrer"
                         className={cn(
                           buttonVariants({ variant: "outline", size: "xs" }),
-                          "border-pink-500/35 bg-pink-500/10 text-pink-300 hover:bg-pink-500/20"
+                          "border-pink-500/35 bg-pink-500/10 text-pink-700 hover:bg-pink-500/20 dark:text-pink-300"
                         )}
                       >
                         <AtSign className="size-3.5" />

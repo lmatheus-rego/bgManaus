@@ -22,6 +22,7 @@ import {
   GAME_TABLE_BASE_COLUMNS,
   GAME_TABLE_SAFE_COLUMNS,
   isTableDateTbd,
+  isTablePastOrExpired,
   LISTING_TYPE_LABELS,
   MONTHS_PT,
 } from "@/lib/constants/manaus";
@@ -172,33 +173,16 @@ function getManausCurrentYearMonth(): { year: number; month: number } {
 }
 
 function sortTablesUpcomingFirst(tables: GameTableSafe[]): GameTableSafe[] {
-  const nowMs = Date.now();
-  const upcoming = tables
-    .filter(
-      (t) =>
-        !isTableDateTbd(t) &&
-        t.scheduled_at &&
-        new Date(t.scheduled_at).getTime() >= nowMs
-    )
+  const activeTables = tables.filter((t) => !isTablePastOrExpired(t));
+  const upcoming = activeTables
+    .filter((t) => !isTableDateTbd(t) && t.scheduled_at)
     .sort(
       (a, b) =>
         new Date(a.scheduled_at as string).getTime() -
         new Date(b.scheduled_at as string).getTime()
     );
-  const tbd = tables.filter((t) => isTableDateTbd(t));
-  const recent = tables
-    .filter(
-      (t) =>
-        !isTableDateTbd(t) &&
-        t.scheduled_at &&
-        new Date(t.scheduled_at).getTime() < nowMs
-    )
-    .sort(
-      (a, b) =>
-        new Date(b.scheduled_at as string).getTime() -
-        new Date(a.scheduled_at as string).getTime()
-    );
-  return [...upcoming, ...tbd, ...recent];
+  const tbd = activeTables.filter((t) => isTableDateTbd(t));
+  return [...upcoming, ...tbd];
 }
 
 interface UserGameMatchRow {

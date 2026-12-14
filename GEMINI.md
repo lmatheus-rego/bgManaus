@@ -8,10 +8,10 @@ Portal web da comunidade de **Board Games e RPG de Manaus/AM** em parceria com a
 
 - **Marca:** **Mesa Aberta Manaus** (Board Games & RPG • Manaus/AM).
 - **Idioma obrigatório:** 100% da interface do usuário, labels, placeholders, toasts, mensagens de erro e validações devem estar em **Português do Brasil (PT-BR)**.
-- **Paleta Temática Regional (Claro Padrão + Modo Escuro alternável, alinhada à logo oficial):**
-  - **Modo Claro (padrão):** Fundo pergaminho `#FAF7F0`, cards `#FFFFFF`, bordas madeira `#E4D9C5`, primária Verde Folha `#1F6E3D`, destaque Âmbar/Ouro `#D97706`.
-  - **Modo Escuro (toggle):** Fundo carvão-floresta `#141715`, cards `#1C221E`, bordas `#2E3A32`, primária `#2FB35D`, destaque `#F59E0B`.
-  - Logo oficial: `public/logo-mesa-aberta.png` e favicon `app/icon.png`.
+- **Paleta Temática Regional — Bandeira do Amazonas (Claro Padrão + Modo Escuro alternável):**
+  - **Modo Claro (padrão):** Fundo branco gelo `#F8FAFC`, cards `#FFFFFF`, bordas `#E2E8F0`, primária Vermelho Amazonas `#C8102E`, contrastes discretos em Azul `#1E3A8A`.
+  - **Modo Escuro (toggle):** Fundo azul-noturno `#0C1220`, cards `#131C2E`, bordas `#253451`, primária `#E5253F`, destaque azul suave `#BFDBFE`.
+  - Logo oficial LABG: `public/logo-mesa-aberta.png` e favicon `app/icon.png`.
   - Classes utilitárias regionais: `.bg-marajoara-subtle`, `.bg-encontro-aguas`, `.animate-page-enter`.
 - **Bairros de Manaus:** Sempre importe `MANAUS_NEIGHBORHOODS`, `MANAUS_ZONES_AND_NEIGHBORHOODS`, `normalizeNeighborhood` e `getNeighborhoodCoords` de `@/lib/constants/manaus` (63 bairros oficiais agrupados em 6 zonas + aliases de compatibilidade). Nunca duplique a lista de bairros.
 
@@ -99,7 +99,8 @@ bgManaus/
         ├── 0005_notifications.sql   # Tabela notifications, RLS, Realtime e GRANTs
         ├── 0006_notifications_broadcast.sql # Tipos new_table e new_bazar_item no sininho (notificação comunitária)
         ├── 0007_play_sessions_and_ludopedia.sql # Diário de partidas (play_sessions e play_session_players)
-        └── 0008_table_date_tbd.sql # Campo date_tbd e scheduled_at opcional em game_tables ("Data a definir")
+        ├── 0008_table_date_tbd.sql # Campo date_tbd e scheduled_at opcional em game_tables ("Data a definir")
+        └── 0009_venues_manaus_catalog.sql # Catálogo deduplicado de 13 lugares e luderias em Manaus
 ```
 
 ---

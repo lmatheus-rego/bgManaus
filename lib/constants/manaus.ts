@@ -345,6 +345,35 @@ export function isTableDateTbd(table: {
   return new Date(ms).getUTCFullYear() >= 2099;
 }
 
+export function isTablePastOrExpired(table: {
+  scheduled_at: string | null | undefined;
+  date_tbd?: boolean | null;
+  status?: string | null;
+}): boolean {
+  if (table.status === "finished" || table.status === "cancelled") {
+    return true;
+  }
+  if (isTableDateTbd(table) || !table.scheduled_at) {
+    return false;
+  }
+  const scheduledDate = new Date(table.scheduled_at);
+  const scheduledMs = scheduledDate.getTime();
+  if (Number.isNaN(scheduledMs)) {
+    return false;
+  }
+
+  const manausDayFormatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Manaus",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const scheduledDayManaus = manausDayFormatter.format(scheduledDate);
+  const todayManaus = manausDayFormatter.format(new Date());
+
+  return scheduledDayManaus < todayManaus || scheduledMs < Date.now();
+}
+
 export const TABLE_CATEGORY_OPTIONS = [
   { value: "boardgame", label: "Board Game" },
   { value: "rpg", label: "RPG de Mesa" },
@@ -503,20 +532,22 @@ export const DAY_PERIODS_PT = [
 ] as const;
 
 export const VENUE_SERVICES = [
-  { value: "venda", label: "Venda de Jogos & RPG" },
-  { value: "aluguel", label: "Aluguel de Jogos" },
   { value: "jogatina", label: "Espaço para Jogar / Luderia" },
+  { value: "aluguel", label: "Aluguel de Jogos" },
+  { value: "venda", label: "Venda de Jogos & RPG" },
+  { value: "cardgame", label: "Card Games / TCG" },
   { value: "rpg", label: "Mesas de RPG" },
 ] as const;
 
 export const VENUE_SERVICE_LABELS: Record<
-  "venda" | "aluguel" | "jogatina" | "rpg",
+  "venda" | "aluguel" | "jogatina" | "rpg" | "cardgame",
   string
 > = {
   venda: "Venda de Jogos & RPG",
   aluguel: "Aluguel de Jogos",
   jogatina: "Espaço para Jogar",
   rpg: "Mesas de RPG",
+  cardgame: "Card Games / TCG",
 };
 
 export const MONTHS_PT = [

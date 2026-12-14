@@ -16,7 +16,7 @@ export type AddressVisibility = "public" | "approved" | "neighborhood_only";
 export type ParticipantStatus = "pending" | "approved" | "rejected";
 export type CompetitionType = "individual" | "team";
 export type CompetitionStatus = "upcoming" | "active" | "finished";
-export type VenueService = "venda" | "aluguel" | "jogatina" | "rpg";
+export type VenueService = "venda" | "aluguel" | "jogatina" | "rpg" | "cardgame";
 export type VenueStatus = "pending" | "approved" | "rejected";
 export type NotificationType =
   | "table_join_request"
