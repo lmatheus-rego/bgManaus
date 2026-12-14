@@ -550,7 +550,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid items-center gap-5 md:grid-cols-[auto_1fr]">
+              <div className="grid items-center gap-5 md:grid-cols-[minmax(300px,1.25fr)_1fr]">
                 <TableSeatingDiagram
                   maxPlayers={table.max_players}
                   status={table.status}
@@ -558,8 +558,11 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                   approvedPlayers={approvedSeatingPlayers}
                   approvedCount={approvedParticipants.length}
                   pendingCount={pendingCount}
-                  gameCoverUrl={primaryGame?.cover_url}
-                  gameTitle={primaryGame?.title ?? "A decidir na hora"}
+                  category={table.category ?? "boardgame"}
+                  isDecideOnSpot={games.length === 0}
+                  extraGamesCount={Math.max(0, games.length - 1)}
+                  gameCoverUrl={primaryGame?.cover_url ?? null}
+                  gameTitle={primaryGame?.title ?? null}
                 />
 
                 <div className="space-y-3">
@@ -568,7 +571,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                       <p className="text-[11px] font-medium text-muted-foreground uppercase">
                         Confirmados
                       </p>
-                      <p className="mt-0.5 text-lg font-bold text-emerald-700 dark:text-emerald-300">
+                      <p className="mt-0.5 text-lg font-bold text-blue-800 dark:text-blue-300">
                         {occupiedSeats}
                       </p>
                     </div>
@@ -576,7 +579,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                       <p className="text-[11px] font-medium text-muted-foreground uppercase">
                         Vagas livres
                       </p>
-                      <p className="mt-0.5 text-lg font-bold text-foreground">
+                      <p className="mt-0.5 text-lg font-bold text-emerald-700 dark:text-emerald-300">
                         {table.status === "open" ? freeSeats : 0}
                       </p>
                     </div>
@@ -588,7 +591,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                     </p>
                     <ul className="space-y-1 text-muted-foreground">
                       <li className="flex items-center justify-between gap-2">
-                        <span className="truncate text-amber-700 dark:text-amber-300">
+                        <span className="truncate font-medium text-primary">
                           • {hostDisplayName} (Anfitrião)
                         </span>
                         {hostProfile?.username && (
@@ -610,7 +613,7 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                             key={participant.id}
                             className="flex items-center justify-between gap-2"
                           >
-                            <span className="truncate text-emerald-700 dark:text-emerald-300">
+                            <span className="truncate text-blue-800 dark:text-blue-300">
                               • {pName}
                             </span>
                             {participant.profile?.username && (

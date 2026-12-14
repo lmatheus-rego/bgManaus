@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
-  Dices,
   MapPin,
   PlusCircle,
   Users,
@@ -66,12 +65,12 @@ function getStatusBadgeClass(status: TableStatus): string {
 function getCategoryBadgeClass(category: TableCategory): string {
   switch (category) {
     case "rpg":
-      return "border-violet-500/40 bg-violet-500/15 text-violet-300";
+      return "border-purple-500/40 bg-purple-500/15 text-purple-700 dark:text-purple-300";
     case "both":
-      return "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300";
+      return "border-primary/40 bg-primary/10 text-primary";
     case "boardgame":
     default:
-      return "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "border-blue-600/35 bg-blue-600/10 text-blue-800 dark:text-blue-200";
   }
 }
 
@@ -187,6 +186,9 @@ export function HomeTablesSection({ tables }: HomeTablesSectionProps) {
                       approvedPlayers={approvedPlayers}
                       approvedCount={approvedCount}
                       pendingCount={pendingCount}
+                      category={category}
+                      isDecideOnSpot={games.length === 0}
+                      extraGamesCount={Math.max(0, games.length - 1)}
                       gameCoverUrl={primaryGame?.cover_url ?? null}
                       gameTitle={primaryGame?.title ?? null}
                     />
@@ -194,7 +196,7 @@ export function HomeTablesSection({ tables }: HomeTablesSectionProps) {
                     <div className="space-y-2">
                       <div className="space-y-1 text-xs text-muted-foreground">
                         <p className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                          <CalendarDays className="size-3.5 shrink-0 text-amber-400" />
+                          <CalendarDays className="size-3.5 shrink-0 text-primary" />
                           <span
                             className={cn(
                               "capitalize",
@@ -227,9 +229,12 @@ export function HomeTablesSection({ tables }: HomeTablesSectionProps) {
                           )}
                       </div>
 
-                      {games.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
-                          {games.slice(0, 2).map((g) => (
+                      {games.length > 1 && (
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="text-[11px] text-muted-foreground">
+                            Também:
+                          </span>
+                          {games.slice(1, 3).map((g) => (
                             <Badge
                               key={g.id}
                               variant="secondary"
@@ -238,24 +243,14 @@ export function HomeTablesSection({ tables }: HomeTablesSectionProps) {
                               {g.title}
                             </Badge>
                           ))}
-                          {games.length > 2 && (
+                          {games.length > 3 && (
                             <Badge
                               variant="secondary"
                               className="text-[11px]"
                             >
-                              +{games.length - 2}
+                              +{games.length - 3}
                             </Badge>
                           )}
-                        </div>
-                      ) : (
-                        <div className="flex flex-wrap gap-1">
-                          <Badge
-                            variant="outline"
-                            className="gap-1 border-amber-500/35 bg-amber-500/10 text-[11px] font-medium text-amber-800 dark:text-amber-200"
-                          >
-                            <Dices className="size-3" />
-                            Jogo a decidir na hora
-                          </Badge>
                         </div>
                       )}
 

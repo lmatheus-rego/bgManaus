@@ -196,7 +196,7 @@ export default async function MesasPage({ searchParams }: MesasPageProps) {
         if (profileIds.length > 0) {
           const { data: profilesData } = await supabase
             .from("profiles")
-            .select("id, username, full_name, avatar_url")
+            .select("id, username, full_name, avatar_url, avatar_preset")
             .in("id", profileIds);
 
           for (const p of profilesData ?? []) {

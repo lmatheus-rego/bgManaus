@@ -10,7 +10,6 @@ import {
   Lock,
   MapPin,
   Plus,
-  Sparkles,
   Swords,
   Users,
 } from "lucide-react";
@@ -29,11 +28,11 @@ import type {
   TableDifficulty,
   TableStatus,
 } from "@/types/database";
+import { PlayerAvatar } from "@/components/layout/player-avatar";
 import {
   TableSeatingDiagram,
   type SeatingPlayer,
 } from "@/components/mesas/table-seating-diagram";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -46,7 +45,7 @@ import {
 
 export type MesaHostSummary = Pick<
   Profile,
-  "id" | "username" | "full_name" | "avatar_url"
+  "id" | "username" | "full_name" | "avatar_url" | "avatar_preset"
 >;
 
 export type MesaGameSummary = Pick<
@@ -120,22 +119,11 @@ function getCategoryBadgeClass(category: TableCategory): string {
     case "rpg":
       return "border-purple-500/40 bg-purple-500/15 text-purple-700 dark:text-purple-300";
     case "both":
-      return "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200";
+      return "border-primary/40 bg-primary/10 text-primary";
     case "boardgame":
     default:
-      return "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "border-blue-600/35 bg-blue-600/10 text-blue-800 dark:text-blue-200";
   }
-}
-
-function getInitials(name?: string | null, username?: string | null): string {
-  const source = name || username || "BG";
-  return source
-    .split(" ")
-    .map((p) => p[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 }
 
 export function MesasView({ tables }: MesasViewProps) {
@@ -193,11 +181,11 @@ export function MesasView({ tables }: MesasViewProps) {
                 100,
                 Math.round((occupiedSeats / table.max_players) * 100)
               );
-              const visibleGames = games.slice(0, 3);
-              const extraGamesCount = Math.max(0, games.length - 3);
+              const extraGames = games.slice(1, 3);
+              const extraGamesCount = Math.max(0, games.length - 1);
               const hostDisplayName =
                 host?.full_name || host?.username || "Anfitrião";
-              const primaryGame = games[0];
+              const primaryGame = games[0] ?? null;
               const category: TableCategory = table.category ?? "boardgame";
 
               return (
@@ -254,13 +242,19 @@ export function MesasView({ tables }: MesasViewProps) {
                         approvedPlayers={approvedPlayers}
                         approvedCount={approvedCount}
                         pendingCount={pendingCount}
-                        gameCoverUrl={primaryGame?.cover_url}
-                        gameTitle={primaryGame?.title ?? "A decidir na hora"}
+                        category={category}
+                        isDecideOnSpot={games.length === 0}
+                        extraGamesCount={extraGamesCount}
+                        gameCoverUrl={primaryGame?.cover_url ?? null}
+                        gameTitle={primaryGame?.title ?? null}
                       />
 
-                      {games.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5">
-                          {visibleGames.map((game) => (
+                      {extraGames.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            Também na mesa:
+                          </span>
+                          {extraGames.map((game) => (
                             <div
                               key={game.id}
                               className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border bg-muted/40 py-0.5 pr-2 pl-1"
@@ -277,26 +271,11 @@ export function MesasView({ tables }: MesasViewProps) {
                                   <Dice5 className="size-3 text-muted-foreground" />
                                 )}
                               </div>
-                              <span className="max-w-36 truncate text-xs font-medium text-foreground">
+                              <span className="max-w-32 truncate text-xs font-medium text-foreground">
                                 {game.title}
                               </span>
                             </div>
                           ))}
-                          {extraGamesCount > 0 && (
-                            <Badge variant="secondary" className="text-[11px]">
-                              +{extraGamesCount}
-                            </Badge>
-                          )}
-                        </div>
-                      ) : (
-                        <div>
-                          <Badge
-                            variant="outline"
-                            className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
-                          >
-                            <Sparkles className="size-3 text-amber-400" />
-                            Jogo a decidir na hora
-                          </Badge>
                         </div>
                       )}
 
@@ -395,17 +374,14 @@ export function MesasView({ tables }: MesasViewProps) {
                     </CardContent>
                   </div>
 
-                  <CardFooter className="mt-4 justify-between gap-2">
+                  <CardFooter className="mt-4 justify-between gap-2 border-t border-border/70 pt-3">
                     <div className="flex min-w-0 items-center gap-2">
-                      <Avatar size="sm">
-                        <AvatarImage
-                          src={host?.avatar_url ?? undefined}
-                          alt={host?.username ?? "Anfitrião"}
-                        />
-                        <AvatarFallback>
-                          {getInitials(host?.full_name, host?.username)}
-                        </AvatarFallback>
-                      </Avatar>
+                      <PlayerAvatar
+                        name={hostDisplayName}
+                        avatarUrl={host?.avatar_url}
+                        avatarPreset={host?.avatar_preset}
+                        size="sm"
+                      />
                       {host?.username ? (
                         <Link
                           href={`/perfil/${host.username}`}
@@ -422,10 +398,13 @@ export function MesasView({ tables }: MesasViewProps) {
 
                     <Link
                       href={`/mesas/${table.id}`}
-                      className={buttonVariants({
-                        size: "sm",
-                        variant: "outline",
-                      })}
+                      className={cn(
+                        buttonVariants({
+                          size: "sm",
+                          variant: "default",
+                        }),
+                        "font-semibold"
+                      )}
                     >
                       Ver mesa
                     </Link>
