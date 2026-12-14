@@ -26,10 +26,10 @@ const updateProfileSchema = z.object({
   full_name: z
     .string()
     .trim()
-    .max(100, "O nome completo deve ter no máximo 100 caracteres.")
+    .max(100, "O nome deve ter no máximo 100 caracteres.")
     .refine(
       (value) => value.length === 0 || value.length >= 2,
-      "O nome completo deve ter pelo menos 2 caracteres."
+      "O nome deve ter pelo menos 2 caracteres."
     ),
   neighborhood: z
     .string()

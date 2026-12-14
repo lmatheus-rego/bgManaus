@@ -364,8 +364,9 @@ export async function createTableAction(
     .eq("id", user.id)
     .maybeSingle();
 
-  const hostName =
-    hostProfile?.full_name || hostProfile?.username || "Um jogador";
+  const hostName = hostProfile?.username
+    ? `@${hostProfile.username}`
+    : "Um jogador";
 
   const locationText = isLocationTbd
     ? "com local a definir"
@@ -385,6 +386,331 @@ export async function createTableAction(
   revalidatePath("/");
 
   return { success: true, data: { id: createdTableId } };
+}
+
+const updateTableSchema = z
+  .object({
+    tableId: z.string().uuid("Mesa inválida."),
+    title: z
+      .string()
+      .trim()
+      .min(3, "O título da mesa deve ter pelo menos 3 caracteres.")
+      .max(120, "O título da mesa deve ter no máximo 120 caracteres."),
+    description: z
+      .string()
+      .trim()
+      .max(2000, "A descrição deve ter no máximo 2000 caracteres.")
+      .optional(),
+    scheduledAt: z.string().trim().nullable().optional(),
+    dateTbd: z.boolean().optional().default(false),
+    estimatedDurationMinutes: z
+      .number()
+      .int("A duração estimada deve ser um número inteiro de minutos.")
+      .min(15, "A duração mínima estimada é de 15 minutos.")
+      .max(1440, "A duração máxima estimada é de 1440 minutos.")
+      .nullable()
+      .optional(),
+    maxPlayers: z
+      .number()
+      .int("O número de vagas deve ser inteiro.")
+      .min(2, "A mesa precisa ter no mínimo 2 vagas (incluindo o anfitrião).")
+      .max(30, "O máximo permitido é de 30 vagas por mesa."),
+    difficulty: z.enum(["light", "medium", "heavy"], {
+      message: "Selecione uma dificuldade válida.",
+    }),
+    category: z
+      .enum(["boardgame", "rpg", "both"], {
+        message: "Selecione um tipo válido de mesa.",
+      })
+      .optional()
+      .default("boardgame"),
+    decideOnSpot: z.boolean().optional().default(false),
+    locationTbd: z.boolean().optional().default(false),
+    neighborhood: z.string().trim().optional().default(""),
+    addressVisibility: z
+      .enum(["public", "approved", "neighborhood_only"], {
+        message: "Selecione uma opção válida de privacidade do endereço.",
+      })
+      .default("approved"),
+    fullAddress: z
+      .string()
+      .trim()
+      .max(300, "O endereço deve ter no máximo 300 caracteres.")
+      .optional()
+      .nullable(),
+    gameIds: z
+      .array(z.string().uuid("Identificador de jogo inválido."))
+      .optional()
+      .default([]),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.dateTbd) {
+      const rawDate = (data.scheduledAt ?? "").trim();
+      const parsedMs = rawDate ? new Date(rawDate).getTime() : Number.NaN;
+      if (!rawDate || Number.isNaN(parsedMs)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["scheduledAt"],
+          message:
+            "Informe a data e o horário da mesa ou marque 'Data a definir'.",
+        });
+      }
+    }
+
+    if (!data.locationTbd) {
+      if (!isValidManausNeighborhood(data.neighborhood)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["neighborhood"],
+          message:
+            "Selecione um bairro válido de Manaus ou marque 'Local / Endereço a definir'.",
+        });
+      }
+
+      if (data.addressVisibility !== "neighborhood_only") {
+        const address = (data.fullAddress ?? "").trim();
+        if (address.length < 5) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["fullAddress"],
+            message:
+              "Informe o endereço completo da mesa (mínimo 5 caracteres) ou deixe o endereço em aberto.",
+          });
+        }
+      }
+    }
+  });
+
+export interface UpdateTableInput extends CreateTableInput {
+  tableId: string;
+}
+
+export async function updateTableAction(
+  input: UpdateTableInput
+): Promise<ActionResult<{ id: string }>> {
+  const parsed = updateTableSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        "Dados inválidos para atualizar a mesa.",
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      success: false,
+      error: "Você precisa estar logado para editar a mesa.",
+    };
+  }
+
+  const [{ data: existingTable }, { count: approvedCount }] = await Promise.all([
+    supabase
+      .from("game_tables")
+      .select(GAME_TABLE_BASE_COLUMNS)
+      .eq("id", parsed.data.tableId)
+      .maybeSingle(),
+    supabase
+      .from("table_participants")
+      .select("id", { count: "exact", head: true })
+      .eq("table_id", parsed.data.tableId)
+      .eq("status", "approved"),
+  ]);
+
+  if (!existingTable) {
+    return { success: false, error: "Mesa não encontrada." };
+  }
+
+  if (existingTable.host_id !== user.id) {
+    return {
+      success: false,
+      error: "Apenas o anfitrião pode editar os dados desta mesa.",
+    };
+  }
+
+  const occupiedSeats = (approvedCount ?? 0) + 1;
+  if (parsed.data.maxPlayers < occupiedSeats) {
+    return {
+      success: false,
+      error: `A mesa já possui ${occupiedSeats} participantes confirmados (incluindo você). Escolha pelo menos ${occupiedSeats} vagas.`,
+    };
+  }
+
+  const uniqueGameIds = Array.from(new Set(parsed.data.gameIds));
+  const isDateTbd = Boolean(parsed.data.dateTbd);
+  const scheduledIso = isDateTbd
+    ? null
+    : new Date(parsed.data.scheduledAt as string).toISOString();
+  const sentinelIso = isDateTbd
+    ? TABLE_DATE_TBD_SENTINEL
+    : (scheduledIso as string);
+
+  const isLocationTbd =
+    Boolean(parsed.data.locationTbd) ||
+    isTableLocationTbd(parsed.data.neighborhood);
+  const normalizedNeighborhood = isLocationTbd
+    ? TABLE_LOCATION_TBD
+    : normalizeNeighborhood(parsed.data.neighborhood);
+  const coords = getNeighborhoodCoords(normalizedNeighborhood);
+  const addressVisibility: AddressVisibility = isLocationTbd
+    ? "neighborhood_only"
+    : parsed.data.addressVisibility;
+  const trimmedAddress = isLocationTbd
+    ? ""
+    : (parsed.data.fullAddress ?? "").trim();
+  const fullAddressToSave =
+    isLocationTbd || addressVisibility === "neighborhood_only"
+      ? trimmedAddress || null
+      : trimmedAddress;
+  const publicAddressToSave =
+    !isLocationTbd && addressVisibility === "public" ? trimmedAddress : null;
+  const isDecideOnSpot =
+    Boolean(parsed.data.decideOnSpot) || uniqueGameIds.length === 0;
+
+  let nextStatus: TableStatus = existingTable.status;
+  if (
+    existingTable.status === "open" &&
+    occupiedSeats >= parsed.data.maxPlayers
+  ) {
+    nextStatus = "full";
+  } else if (
+    existingTable.status === "full" &&
+    occupiedSeats < parsed.data.maxPlayers
+  ) {
+    nextStatus = "open";
+  }
+
+  const basePayload = {
+    title: parsed.data.title,
+    description: parsed.data.description || null,
+    scheduled_at: sentinelIso,
+    estimated_duration_minutes: parsed.data.estimatedDurationMinutes ?? null,
+    max_players: parsed.data.maxPlayers,
+    difficulty: parsed.data.difficulty,
+    neighborhood: normalizedNeighborhood,
+    full_address: fullAddressToSave ?? TABLE_LOCATION_TBD,
+    status: nextStatus,
+  };
+
+  const evolutionPayload = {
+    ...basePayload,
+    full_address: fullAddressToSave,
+    address_visibility: addressVisibility,
+    public_address: publicAddressToSave,
+    latitude: coords.lat,
+    longitude: coords.lng,
+  };
+
+  const fullLegacyPayload = {
+    ...evolutionPayload,
+    category: parsed.data.category,
+    decide_on_spot: isDecideOnSpot,
+  };
+
+  const fullTbdPayload = {
+    ...fullLegacyPayload,
+    scheduled_at: scheduledIso,
+    date_tbd: isDateTbd,
+  };
+
+  let updatedOk = false;
+  let lastError: { code?: string; message?: string } | null = null;
+
+  const attemptTbd = await supabase
+    .from("game_tables")
+    .update(fullTbdPayload)
+    .eq("id", parsed.data.tableId);
+
+  if (!attemptTbd.error) {
+    updatedOk = true;
+  } else {
+    lastError = attemptTbd.error;
+    const attemptLegacy = await supabase
+      .from("game_tables")
+      .update(fullLegacyPayload)
+      .eq("id", parsed.data.tableId);
+
+    if (!attemptLegacy.error) {
+      updatedOk = true;
+    } else {
+      lastError = attemptLegacy.error;
+      if (isMissingColumnError(attemptLegacy.error)) {
+        const attemptEvolution = await supabase
+          .from("game_tables")
+          .update(evolutionPayload)
+          .eq("id", parsed.data.tableId);
+
+        if (!attemptEvolution.error) {
+          updatedOk = true;
+        } else {
+          lastError = attemptEvolution.error;
+          if (isMissingColumnError(attemptEvolution.error)) {
+            const attemptBase = await supabase
+              .from("game_tables")
+              .update(basePayload)
+              .eq("id", parsed.data.tableId);
+
+            if (!attemptBase.error) {
+              updatedOk = true;
+            } else {
+              lastError = attemptBase.error;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (!updatedOk) {
+    return {
+      success: false,
+      error:
+        lastError?.message ?? "Não foi possível atualizar os dados da mesa.",
+    };
+  }
+
+  const { error: deleteGamesError } = await supabase
+    .from("table_games")
+    .delete()
+    .eq("table_id", parsed.data.tableId);
+
+  if (deleteGamesError) {
+    return {
+      success: false,
+      error: "Mesa atualizada, mas houve erro ao sincronizar os jogos.",
+    };
+  }
+
+  if (!isDecideOnSpot && uniqueGameIds.length > 0) {
+    const { error: insertGamesError } = await supabase
+      .from("table_games")
+      .insert(
+        uniqueGameIds.map((gameId) => ({
+          table_id: parsed.data.tableId,
+          game_id: gameId,
+        }))
+      );
+
+    if (insertGamesError) {
+      return {
+        success: false,
+        error: "Mesa atualizada, mas houve erro ao vincular os jogos novos.",
+      };
+    }
+  }
+
+  revalidatePath(`/mesas/${parsed.data.tableId}`);
+  revalidatePath("/mesas");
+  revalidatePath("/");
+  revalidatePath("/match");
+
+  return { success: true, data: { id: parsed.data.tableId } };
 }
 
 export async function requestJoinTableAction(
@@ -503,8 +829,9 @@ export async function requestJoinTableAction(
     .eq("id", user.id)
     .maybeSingle();
 
-  const requesterName =
-    requesterProfile?.full_name || requesterProfile?.username || "Um jogador";
+  const requesterName = requesterProfile?.username
+    ? `@${requesterProfile.username}`
+    : "Um jogador";
 
   await createUserNotification({
     userId: table.host_id,

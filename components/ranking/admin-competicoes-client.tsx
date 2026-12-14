@@ -186,9 +186,7 @@ export function AdminCompeticoesClient({
     if (!targetId || !selectedCompetition) return "";
     if (selectedCompetition.competition_type === "individual") {
       const p = profiles.find((item) => item.id === targetId);
-      return p
-        ? `${p.full_name || p.username} (@${p.username})`
-        : "Jogador selecionado";
+      return p ? `@${p.username}` : "Jogador selecionado";
     }
     const t = teams.find((item) => item.id === targetId);
     return t ? t.name : "Equipe selecionada";
@@ -725,7 +723,7 @@ export function AdminCompeticoesClient({
                               ) : (
                                 profiles.map((p) => (
                                   <SelectItem key={p.id} value={p.id}>
-                                    {p.full_name || p.username} (@{p.username})
+                                    @{p.username} ({p.neighborhood})
                                   </SelectItem>
                                 ))
                               )
@@ -828,7 +826,7 @@ export function AdminCompeticoesClient({
                         <tbody className="divide-y divide-border">
                           {pointsForSelectedCompetition.map((rp) => {
                             const label = rp.profile
-                              ? rp.profile.full_name || rp.profile.username
+                              ? `@${rp.profile.username}`
                               : rp.team?.name || "Participante";
                             const avatarUrl =
                               rp.profile?.avatar_url ??

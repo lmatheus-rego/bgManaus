@@ -37,9 +37,10 @@ interface SeatNode {
 }
 
 function getInitials(name: string): string {
+  const clean = name.replace(/^@/, "").trim();
   return (
-    name
-      .split(" ")
+    clean
+      .split(/[\s._-]+/)
       .map((p) => p[0])
       .filter(Boolean)
       .slice(0, 2)
@@ -66,17 +67,18 @@ function distributeSeats(seats: SeatNode[]): {
   if (count === 3) {
     return {
       top: [seats[0]],
-      bottom: [seats[1], seats[2]],
       left: [],
       right: [],
+      bottom: [seats[1], seats[2]],
     };
   }
   if (count === 4) {
+    // Mesa quadrada: 1 em cada lado (Norte, Leste, Sul, Oeste)
     return {
-      top: [seats[0], seats[1]],
-      bottom: [seats[2], seats[3]],
-      left: [],
-      right: [],
+      top: [seats[0]],
+      right: [seats[1]],
+      bottom: [seats[2]],
+      left: [seats[3]],
     };
   }
   if (count === 5) {
@@ -98,6 +100,42 @@ function distributeSeats(seats: SeatNode[]): {
     right,
     top: middle.slice(0, topCount),
     bottom: middle.slice(topCount),
+  };
+}
+
+function getTableDimensionClasses(totalSeats: number, compact: boolean): {
+  isSquare: boolean;
+  sizeClass: string;
+} {
+  if (totalSeats <= 4) {
+    return {
+      isSquare: true,
+      sizeClass: compact
+        ? "w-[152px] min-h-[144px]"
+        : "w-[216px] min-h-[196px]",
+    };
+  }
+  if (totalSeats <= 6) {
+    return {
+      isSquare: false,
+      sizeClass: compact
+        ? "w-[208px] min-h-[114px]"
+        : "w-[272px] min-h-[142px]",
+    };
+  }
+  if (totalSeats <= 8) {
+    return {
+      isSquare: false,
+      sizeClass: compact
+        ? "w-[248px] min-h-[120px]"
+        : "w-[320px] min-h-[148px]",
+    };
+  }
+  return {
+    isSquare: false,
+    sizeClass: compact
+      ? "w-[280px] max-w-full min-h-[124px]"
+      : "w-[368px] max-w-full min-h-[154px]",
   };
 }
 
@@ -149,7 +187,6 @@ function ChairSeat({
         side === "right" && "flex-row-reverse"
       )}
     >
-      {/* Encosto da cadeira voltado para fora da mesa */}
       <span
         aria-hidden="true"
         className={cn(
@@ -165,7 +202,6 @@ function ChairSeat({
         )}
       />
 
-      {/* Assento */}
       <div
         className={cn(
           "flex items-center justify-center rounded-full border font-bold transition-transform",
@@ -249,6 +285,7 @@ export function TableSeatingDiagram({
   }
 
   const { top, bottom, left, right } = distributeSeats(seats);
+  const { isSquare, sizeClass } = getTableDimensionClasses(totalSeats, compact);
   const extraSeats = Math.max(0, maxPlayers - totalSeats);
   const occupiedCount = 1 + clampedApproved;
   const freeSeats = Math.max(0, maxPlayers - occupiedCount);
@@ -273,12 +310,11 @@ export function TableSeatingDiagram({
         className
       )}
     >
-      {/* Vista de cima: cadeiras ao redor da mesa */}
+      {/* Mesa escalável centralizada com cadeiras ao redor */}
       <div
-        className="flex w-full flex-col items-center gap-1.5"
-        aria-label={`Ilustração da mesa com ${occupiedCount} de ${maxPlayers} lugares ocupados`}
+        className="mx-auto flex w-fit max-w-full flex-col items-center gap-1.5"
+        aria-label={`Ilustração da mesa para ${maxPlayers} jogadores com ${occupiedCount} lugares ocupados`}
       >
-        {/* Cadeiras de cima */}
         {top.length > 0 && (
           <div className="flex flex-wrap items-end justify-center gap-2.5 sm:gap-3.5">
             {top.map((seat, idx) => (
@@ -293,8 +329,7 @@ export function TableSeatingDiagram({
           </div>
         )}
 
-        {/* Linha do meio: cabeceira esquerda + tampo da mesa + cabeceira direita */}
-        <div className="flex w-full items-center justify-center gap-1.5 sm:gap-2">
+        <div className="flex max-w-full items-center justify-center gap-1.5 sm:gap-2">
           {left.length > 0 && (
             <div className="flex shrink-0 flex-col items-center justify-center gap-2">
               {left.map((seat, idx) => (
@@ -309,13 +344,18 @@ export function TableSeatingDiagram({
             </div>
           )}
 
-          {/* Tampo da mesa (borda madeira + feltro / playmat) */}
-          <div className="w-full max-w-[340px] flex-1 rounded-2xl bg-gradient-to-b from-[#784d28] via-[#59361a] to-[#3c230f] p-[3px] shadow-md">
+          {/* Tampo da mesa com dimensão proporcional à quantidade de vagas */}
+          <div
+            className={cn(
+              "rounded-2xl bg-gradient-to-b from-[#784d28] via-[#59361a] to-[#3c230f] p-[3px] shadow-md transition-all",
+              sizeClass
+            )}
+          >
             <div
               className={cn(
-                "relative overflow-hidden rounded-[13px] border border-white/15 bg-gradient-to-br ring-1 ring-inset ring-white/10",
+                "relative flex h-full w-full items-center justify-center overflow-hidden rounded-[13px] border border-white/15 bg-gradient-to-br ring-1 ring-inset ring-white/10",
                 feltGradient,
-                compact ? "px-3 py-2.5" : "px-4 py-4"
+                compact ? "px-2.5 py-2.5" : "px-3.5 py-3.5"
               )}
             >
               <div
@@ -323,43 +363,63 @@ export function TableSeatingDiagram({
                 className="bg-marajoara-subtle pointer-events-none absolute inset-0 opacity-45"
               />
 
-              <div className="relative z-10">
+              <div className="relative z-10 w-full">
                 {showDecideOnSpot ? (
-                  <div className="flex items-center justify-center gap-2.5 rounded-lg border border-dashed border-white/35 bg-white/10 px-3 py-2 text-left backdrop-blur-[1px]">
+                  <div
+                    className={cn(
+                      "flex items-center justify-center rounded-lg border border-dashed border-white/35 bg-white/10 backdrop-blur-[1px]",
+                      isSquare
+                        ? "flex-col gap-1.5 px-2 py-2.5 text-center"
+                        : "gap-2.5 px-3 py-2 text-left"
+                    )}
+                  >
                     <div
                       className={cn(
                         "flex shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/15 text-amber-200 shadow-xs",
-                        compact ? "size-10" : "size-12"
+                        compact ? "size-9" : "size-11"
                       )}
                     >
-                      <Sparkles className={compact ? "size-5" : "size-6"} />
+                      <Sparkles className={compact ? "size-4" : "size-5"} />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-wider text-blue-100/90 uppercase">
-                        <CategoryIcon className="size-3" />
+                      <span className="inline-flex items-center gap-1 text-[9px] font-semibold tracking-wider text-blue-100/90 uppercase">
+                        <CategoryIcon className="size-2.5" />
                         {TABLE_CATEGORY_LABELS[category]}
                       </span>
                       <p
                         className={cn(
                           "font-extrabold leading-tight text-white",
-                          compact ? "text-xs sm:text-sm" : "text-sm sm:text-base"
+                          compact ? "text-xs" : "text-sm"
                         )}
                       >
                         {category === "rpg"
-                          ? "RPG a Decidir na Hora"
-                          : "Jogo a Decidir na Hora"}
+                          ? "RPG a Decidir"
+                          : "A Decidir na Hora"}
                       </p>
-                      <p className="truncate text-[10px] text-white/75">
-                        Grupo escolhe junto na mesa
+                      <p className="line-clamp-1 text-[10px] text-white/75">
+                        Escolhe junto na mesa
                       </p>
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2.5 sm:gap-3">
+                  <div
+                    className={cn(
+                      "flex items-center",
+                      isSquare
+                        ? "flex-col gap-1.5 text-center"
+                        : "gap-2.5 text-left"
+                    )}
+                  >
                     <div
                       className={cn(
                         "flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/95 p-1 shadow-lg ring-1 ring-white/40",
-                        compact ? "size-13 sm:size-14" : "size-18 sm:size-20"
+                        compact
+                          ? isSquare
+                            ? "size-14"
+                            : "size-13"
+                          : isSquare
+                            ? "size-20"
+                            : "size-18"
                       )}
                     >
                       {gameCoverUrl ? (
@@ -379,15 +439,20 @@ export function TableSeatingDiagram({
                       )}
                     </div>
 
-                    <div className="min-w-0 flex-1 space-y-1 text-left">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-blue-100 uppercase">
+                    <div
+                      className={cn(
+                        "min-w-0 space-y-0.5",
+                        isSquare ? "w-full" : "flex-1"
+                      )}
+                    >
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-blue-100 uppercase">
                         <CategoryIcon className="size-2.5" />
                         {TABLE_CATEGORY_LABELS[category]}
                       </span>
                       <p
                         className={cn(
                           "line-clamp-2 font-extrabold leading-tight text-white drop-shadow-xs",
-                          compact ? "text-xs sm:text-sm" : "text-sm sm:text-base"
+                          compact ? "text-xs" : "text-sm"
                         )}
                       >
                         {gameTitle || TABLE_STATUS_LABELS[status]}
@@ -395,9 +460,7 @@ export function TableSeatingDiagram({
                       {extraGamesCount > 0 && (
                         <span className="inline-block rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-medium text-white/90">
                           +{extraGamesCount}{" "}
-                          {extraGamesCount === 1
-                            ? "opção na mesa"
-                            : "opções na mesa"}
+                          {extraGamesCount === 1 ? "opção" : "opções"}
                         </span>
                       )}
                     </div>
@@ -422,7 +485,6 @@ export function TableSeatingDiagram({
           )}
         </div>
 
-        {/* Cadeiras de baixo */}
         {bottom.length > 0 && (
           <div className="flex flex-wrap items-start justify-center gap-2.5 sm:gap-3.5">
             {bottom.map((seat, idx) => (

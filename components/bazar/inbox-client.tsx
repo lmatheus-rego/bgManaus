@@ -142,15 +142,12 @@ export function InboxClient({
 
     return threads.filter((thread) => {
       const usernameMatch = thread.otherUser.username.toLowerCase().includes(q);
-      const nameMatch = (thread.otherUser.full_name ?? "")
-        .toLowerCase()
-        .includes(q);
       const gameMatch = (thread.listing?.game?.title ?? "")
         .toLowerCase()
         .includes(q);
       const previewMatch = thread.lastMessage.content.toLowerCase().includes(q);
 
-      return usernameMatch || nameMatch || gameMatch || previewMatch;
+      return usernameMatch || gameMatch || previewMatch;
     });
   }, [threads, searchQuery]);
 
@@ -429,8 +426,7 @@ export function InboxClient({
                 <ul className="space-y-1">
                   {filteredThreads.map((thread) => {
                     const isSelected = thread.threadKey === activeThreadKey;
-                    const otherName =
-                      thread.otherUser.full_name || thread.otherUser.username;
+                    const otherName = `@${thread.otherUser.username}`;
                     const gameTitle = thread.listing?.game?.title ?? null;
                     const thumbUrl =
                       thread.listing?.photos[0] ??
@@ -538,26 +534,17 @@ export function InboxClient({
                         <Avatar>
                           <AvatarImage
                             src={activeThread.otherUser.avatar_url ?? undefined}
-                            alt={
-                              activeThread.otherUser.full_name ||
-                              activeThread.otherUser.username
-                            }
+                            alt={activeThread.otherUser.username}
                           />
                           <AvatarFallback className="bg-primary/15 text-xs font-semibold text-primary">
-                            {getInitials(
-                              activeThread.otherUser.full_name ||
-                                activeThread.otherUser.username
-                            )}
+                            {getInitials(activeThread.otherUser.username)}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-foreground">
-                            {activeThread.otherUser.full_name ||
-                              activeThread.otherUser.username}
+                            @{activeThread.otherUser.username}
                           </p>
                           <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-                            <span>@{activeThread.otherUser.username}</span>
-                            <span>•</span>
                             <span className="inline-flex items-center gap-0.5">
                               <MapPin className="size-3" />
                               {activeThread.otherUser.neighborhood}

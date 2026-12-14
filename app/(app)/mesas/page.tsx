@@ -238,7 +238,7 @@ export default async function MesasPage({ searchParams }: MesasPageProps) {
             const prof = profileMap.get(p.user_id);
             const list = approvedPlayersByTable.get(p.table_id) ?? [];
             list.push({
-              name: prof?.full_name || prof?.username || "Jogador",
+              name: prof?.username ? `@${prof.username}` : "Jogador",
               username: prof?.username,
             });
             approvedPlayersByTable.set(p.table_id, list);

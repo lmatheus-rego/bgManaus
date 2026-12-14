@@ -146,8 +146,9 @@ export async function upsertListingAction(
     ]);
 
     const gameTitle = gameRow?.title ?? "Jogo de Tabuleiro";
-    const sellerName =
-      sellerProfile?.full_name || sellerProfile?.username || "Um jogador";
+    const sellerName = sellerProfile?.username
+      ? `@${sellerProfile.username}`
+      : "Um jogador";
     const priceLabel =
       parsed.data.listingType === "trade"
         ? "para troca"
@@ -313,8 +314,9 @@ export async function sendPrivateMessageAction(
     gameTitle = gameJoin?.title ?? null;
   }
 
-  const senderName =
-    senderProfile?.full_name || senderProfile?.username || "Um jogador";
+  const senderName = senderProfile?.username
+    ? `@${senderProfile.username}`
+    : "Um jogador";
   const preview =
     parsed.data.content.length > 110
       ? `${parsed.data.content.slice(0, 107)}...`

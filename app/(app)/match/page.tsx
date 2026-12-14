@@ -235,7 +235,7 @@ export default async function MatchPage() {
     const approvedCount = approvedCountByTable.get(table.id) ?? 0;
     return {
       table,
-      hostName: host?.full_name || host?.username || "Anfitrião",
+      hostName: host?.username ? `@${host.username}` : "Anfitrião",
       hostUsername: host?.username ?? null,
       hostAvatarUrl: host?.avatar_url ?? null,
       hostAvatarPreset: host?.avatar_preset ?? null,

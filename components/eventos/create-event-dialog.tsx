@@ -5,14 +5,19 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   CalendarPlus,
+  FileText,
   ImagePlus,
+  Images,
   Loader2,
+  Paperclip,
+  Pencil,
   X,
 } from "lucide-react";
-import { createEventAction } from "@/actions/competicoes";
+import { createEventAction, updateEventAction } from "@/actions/competicoes";
 import { MANAUS_NEIGHBORHOODS } from "@/lib/constants/manaus";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { optimizeImageToWebP } from "@/lib/utils/image-optimizer";
+import type { CommunityEvent, EventAttachment } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -37,9 +42,12 @@ interface CreateEventDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   currentUserId: string;
+  isLabgAdmin?: boolean;
+  eventToEdit?: CommunityEvent | null;
 }
 
 const MAX_BANNER_BYTES = 5 * 1024 * 1024;
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 function sanitizeFileName(name: string) {
   return name
@@ -49,12 +57,37 @@ function sanitizeFileName(name: string) {
     .replace(/[^a-z0-9._-]/g, "-");
 }
 
+function toManausDateTimeLocal(iso: string): string {
+  try {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return "";
+    const parts = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "America/Manaus",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(date);
+    const get = (type: string) =>
+      parts.find((p) => p.type === type)?.value ?? "00";
+    return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+  } catch {
+    return "";
+  }
+}
+
 export function CreateEventDialog({
   open,
   onOpenChange,
   currentUserId,
+  isLabgAdmin = false,
+  eventToEdit = null,
 }: CreateEventDialogProps) {
   const router = useRouter();
+  const isEditing = Boolean(eventToEdit);
+
   const [title, setTitle] = useState("");
   const [eventDate, setEventDate] = useState("");
   const [venueName, setVenueName] = useState("");
@@ -66,15 +99,57 @@ export function CreateEventDialog({
   const [externalLink, setExternalLink] = useState("");
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
+  const [existingBannerUrl, setExistingBannerUrl] = useState<string | null>(
+    null
+  );
+
+  // Galeria & Anexos (Administrador LABG ou organizador do evento)
+  const [existingGalleryUrls, setExistingGalleryUrls] = useState<string[]>([]);
+  const [newGalleryFiles, setNewGalleryFiles] = useState<
+    Array<{ file: File; previewUrl: string }>
+  >([]);
+  const [existingAttachments, setExistingAttachments] = useState<
+    EventAttachment[]
+  >([]);
+  const [newAttachmentFiles, setNewAttachmentFiles] = useState<File[]>([]);
+
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
-    return () => {
-      if (bannerPreview) {
-        URL.revokeObjectURL(bannerPreview);
-      }
-    };
-  }, [bannerPreview]);
+    if (!open) return;
+
+    if (eventToEdit) {
+      setTitle(eventToEdit.title);
+      setEventDate(toManausDateTimeLocal(eventToEdit.event_date));
+      setVenueName(eventToEdit.venue_name);
+      setNeighborhood(eventToEdit.neighborhood || MANAUS_NEIGHBORHOODS[0]);
+      setAddress(eventToEdit.address);
+      setDescription(eventToEdit.description);
+      setExternalLink(eventToEdit.external_link ?? "");
+      setBannerFile(null);
+      setBannerPreview(eventToEdit.banner_url ?? null);
+      setExistingBannerUrl(eventToEdit.banner_url ?? null);
+      setExistingGalleryUrls(eventToEdit.gallery_urls ?? []);
+      setNewGalleryFiles([]);
+      setExistingAttachments(eventToEdit.attachments ?? []);
+      setNewAttachmentFiles([]);
+    } else {
+      setTitle("");
+      setEventDate("");
+      setVenueName("");
+      setNeighborhood(MANAUS_NEIGHBORHOODS[0]);
+      setAddress("");
+      setDescription("");
+      setExternalLink("");
+      setBannerFile(null);
+      setBannerPreview(null);
+      setExistingBannerUrl(null);
+      setExistingGalleryUrls([]);
+      setNewGalleryFiles([]);
+      setExistingAttachments([]);
+      setNewAttachmentFiles([]);
+    }
+  }, [open, eventToEdit]);
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -90,45 +165,83 @@ export function CreateEventDialog({
       return;
     }
 
-    if (bannerPreview) {
+    if (bannerPreview && bannerPreview.startsWith("blob:")) {
       URL.revokeObjectURL(bannerPreview);
     }
     setBannerFile(file);
     setBannerPreview(URL.createObjectURL(file));
+    setExistingBannerUrl(null);
   }
 
   function clearBanner() {
-    if (bannerPreview) {
+    if (bannerPreview && bannerPreview.startsWith("blob:")) {
       URL.revokeObjectURL(bannerPreview);
     }
     setBannerFile(null);
     setBannerPreview(null);
+    setExistingBannerUrl(null);
   }
 
-  function resetForm() {
-    setTitle("");
-    setEventDate("");
-    setVenueName("");
-    setNeighborhood(MANAUS_NEIGHBORHOODS[0]);
-    setAddress("");
-    setDescription("");
-    setExternalLink("");
-    clearBanner();
+  function handleGalleryFilesChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+
+    const valid: Array<{ file: File; previewUrl: string }> = [];
+    for (const file of files) {
+      if (!file.type.startsWith("image/")) {
+        toast.error(`"${file.name}" não é uma imagem válida.`);
+        continue;
+      }
+      if (file.size > MAX_BANNER_BYTES) {
+        toast.error(`"${file.name}" excede 5 MB.`);
+        continue;
+      }
+      valid.push({ file, previewUrl: URL.createObjectURL(file) });
+    }
+
+    setNewGalleryFiles((prev) =>
+      [...prev, ...valid].slice(0, Math.max(0, 20 - existingGalleryUrls.length))
+    );
+    e.target.value = "";
+  }
+
+  function handleAttachmentsChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+
+    const valid: File[] = [];
+    for (const file of files) {
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        toast.error(`"${file.name}" excede o limite de 10 MB.`);
+        continue;
+      }
+      valid.push(file);
+    }
+
+    setNewAttachmentFiles((prev) =>
+      [...prev, ...valid].slice(0, Math.max(0, 15 - existingAttachments.length))
+    );
+    e.target.value = "";
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
     startTransition(async () => {
-      let uploadedBannerUrl: string | null = null;
+      const needsUpload =
+        Boolean(bannerFile) ||
+        newGalleryFiles.length > 0 ||
+        newAttachmentFiles.length > 0;
 
-      if (bannerFile) {
-        if (!isSupabaseConfigured()) {
-          toast.error("Supabase Storage não está configurado neste ambiente.");
-          return;
-        }
+      if (needsUpload && !isSupabaseConfigured()) {
+        toast.error("Supabase Storage não está configurado neste ambiente.");
+        return;
+      }
 
-        const supabase = createClient();
+      const supabase = needsUpload ? createClient() : null;
+      let uploadedBannerUrl: string | null = existingBannerUrl;
+
+      if (bannerFile && supabase) {
         const optimizedBanner = await optimizeImageToWebP(bannerFile, {
           maxDimension: 1200,
           quality: 0.82,
@@ -145,9 +258,7 @@ export function CreateEventDialog({
           });
 
         if (uploadError) {
-          toast.error(
-            `Erro ao enviar o banner: ${uploadError.message}`
-          );
+          toast.error(`Erro ao enviar o banner: ${uploadError.message}`);
           return;
         }
 
@@ -157,7 +268,70 @@ export function CreateEventDialog({
         uploadedBannerUrl = publicUrlData.publicUrl;
       }
 
-      const result = await createEventAction({
+      const uploadedGalleryUrls: string[] = [...existingGalleryUrls];
+      if (newGalleryFiles.length > 0 && supabase) {
+        for (let idx = 0; idx < newGalleryFiles.length; idx++) {
+          const item = newGalleryFiles[idx];
+          const optimizedPhoto = await optimizeImageToWebP(item.file, {
+            maxDimension: 1200,
+            quality: 0.82,
+          });
+          const safeName = sanitizeFileName(optimizedPhoto.name);
+          const filePath = `${currentUserId}/gallery-${Date.now()}-${idx}-${safeName}`;
+
+          const { error: photoErr } = await supabase.storage
+            .from("event-banners")
+            .upload(filePath, optimizedPhoto, {
+              cacheControl: "3600",
+              upsert: false,
+              contentType: optimizedPhoto.type,
+            });
+
+          if (photoErr) {
+            toast.error(`Erro ao enviar foto "${item.file.name}": ${photoErr.message}`);
+            return;
+          }
+
+          const { data: photoUrl } = supabase.storage
+            .from("event-banners")
+            .getPublicUrl(filePath);
+          uploadedGalleryUrls.push(photoUrl.publicUrl);
+        }
+      }
+
+      const uploadedAttachments: EventAttachment[] = [...existingAttachments];
+      if (newAttachmentFiles.length > 0 && supabase) {
+        for (let idx = 0; idx < newAttachmentFiles.length; idx++) {
+          const file = newAttachmentFiles[idx];
+          const safeName = sanitizeFileName(file.name);
+          const filePath = `${currentUserId}/anexo-${Date.now()}-${idx}-${safeName}`;
+
+          const { error: attErr } = await supabase.storage
+            .from("event-banners")
+            .upload(filePath, file, {
+              cacheControl: "3600",
+              upsert: false,
+              contentType: file.type || "application/octet-stream",
+            });
+
+          if (attErr) {
+            toast.error(`Erro ao enviar anexo "${file.name}": ${attErr.message}`);
+            return;
+          }
+
+          const { data: attUrl } = supabase.storage
+            .from("event-banners")
+            .getPublicUrl(filePath);
+          uploadedAttachments.push({
+            name: file.name,
+            url: attUrl.publicUrl,
+            type: file.type || undefined,
+            size: file.size,
+          });
+        }
+      }
+
+      const payload = {
         title,
         description,
         eventDate,
@@ -166,27 +340,44 @@ export function CreateEventDialog({
         address,
         bannerUrl: uploadedBannerUrl,
         externalLink: externalLink.trim() || null,
-      });
+        galleryUrls: uploadedGalleryUrls,
+        attachments: uploadedAttachments,
+      };
+
+      const result = eventToEdit
+        ? await updateEventAction({ ...payload, eventId: eventToEdit.id })
+        : await createEventAction(payload);
 
       if (!result.success) {
         toast.error(result.error);
         return;
       }
 
-      toast.success("Evento publicado no mural da comunidade!");
-      resetForm();
+      toast.success(
+        isEditing
+          ? "Evento atualizado com sucesso!"
+          : "Evento publicado no mural da comunidade!"
+      );
       onOpenChange(false);
       router.refresh();
     });
   }
+
+  const canAttachMedia = isLabgAdmin || isEditing;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <CalendarPlus className="size-5 text-primary" />
-            Publicar Evento em Manaus
+            {isEditing ? (
+              <Pencil className="size-5 text-primary" />
+            ) : (
+              <CalendarPlus className="size-5 text-primary" />
+            )}
+            {isEditing
+              ? "Editar Evento & Mídia"
+              : "Publicar Evento em Manaus"}
           </DialogTitle>
           <DialogDescription>
             Divulgue encontrões de Board Games, sessões de RPG ou torneios em
@@ -305,7 +496,7 @@ export function CreateEventDialog({
             />
           </div>
 
-          {/* Upload opcional de Banner */}
+          {/* Banner principal */}
           <div className="space-y-1.5">
             <Label htmlFor="event-banner">Banner do evento (opcional)</Label>
             {bannerPreview ? (
@@ -352,6 +543,171 @@ export function CreateEventDialog({
             )}
           </div>
 
+          {/* Galeria de Fotos & Anexos (Administrador LABG / Organizador) */}
+          {canAttachMedia && (
+            <div className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3.5">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="flex items-center gap-1.5 text-xs font-semibold">
+                    <Images className="size-3.5 text-primary" />
+                    Galeria de fotos do evento
+                  </Label>
+                  <label
+                    htmlFor="event-gallery-input"
+                    className="cursor-pointer rounded-md border border-border bg-card px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-muted"
+                  >
+                    + Adicionar fotos
+                    <input
+                      id="event-gallery-input"
+                      type="file"
+                      multiple
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handleGalleryFilesChange}
+                      disabled={isPending}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+
+                {(existingGalleryUrls.length > 0 ||
+                  newGalleryFiles.length > 0) && (
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    {existingGalleryUrls.map((url, idx) => (
+                      <div
+                        key={`existing-gal-${idx}`}
+                        className="relative aspect-square overflow-hidden rounded-lg border border-border bg-muted/60 p-1"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt={`Foto ${idx + 1}`}
+                          className="size-full object-contain"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExistingGalleryUrls((prev) =>
+                              prev.filter((_, i) => i !== idx)
+                            )
+                          }
+                          aria-label="Remover foto"
+                          className="absolute top-1 right-1 rounded-full bg-background/90 p-0.5 text-destructive shadow-xs"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </div>
+                    ))}
+                    {newGalleryFiles.map((item, idx) => (
+                      <div
+                        key={`new-gal-${idx}`}
+                        className="relative aspect-square overflow-hidden rounded-lg border border-primary/40 bg-muted/60 p-1"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.previewUrl}
+                          alt={`Nova foto ${idx + 1}`}
+                          className="size-full object-contain"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNewGalleryFiles((prev) =>
+                              prev.filter((_, i) => i !== idx)
+                            )
+                          }
+                          aria-label="Remover nova foto"
+                          className="absolute top-1 right-1 rounded-full bg-background/90 p-0.5 text-destructive shadow-xs"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5 border-t border-border/70 pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="flex items-center gap-1.5 text-xs font-semibold">
+                    <Paperclip className="size-3.5 text-primary" />
+                    Anexos (regulamento, chaves, PDFs até 10 MB)
+                  </Label>
+                  <label
+                    htmlFor="event-attachments-input"
+                    className="cursor-pointer rounded-md border border-border bg-card px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-muted"
+                  >
+                    + Anexar arquivo
+                    <input
+                      id="event-attachments-input"
+                      type="file"
+                      multiple
+                      accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip"
+                      onChange={handleAttachmentsChange}
+                      disabled={isPending}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+
+                {(existingAttachments.length > 0 ||
+                  newAttachmentFiles.length > 0) && (
+                  <ul className="space-y-1.5">
+                    {existingAttachments.map((att, idx) => (
+                      <li
+                        key={`existing-att-${idx}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs"
+                      >
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <FileText className="size-3.5 shrink-0 text-primary" />
+                          <span className="truncate font-medium">
+                            {att.name}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExistingAttachments((prev) =>
+                              prev.filter((_, i) => i !== idx)
+                            )
+                          }
+                          aria-label={`Remover anexo ${att.name}`}
+                          className="rounded p-0.5 text-muted-foreground hover:text-destructive"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                    {newAttachmentFiles.map((file, idx) => (
+                      <li
+                        key={`new-att-${idx}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-primary/40 bg-card px-2.5 py-1.5 text-xs"
+                      >
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <FileText className="size-3.5 shrink-0 text-primary" />
+                          <span className="truncate font-medium">
+                            {file.name}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNewAttachmentFiles((prev) =>
+                              prev.filter((_, i) => i !== idx)
+                            )
+                          }
+                          aria-label={`Remover novo anexo ${file.name}`}
+                          className="rounded p-0.5 text-muted-foreground hover:text-destructive"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
+
           <DialogFooter>
             <Button
               type="button"
@@ -363,7 +719,7 @@ export function CreateEventDialog({
             </Button>
             <Button type="submit" disabled={isPending}>
               {isPending && <Loader2 className="size-4 animate-spin" />}
-              Publicar Evento
+              {isEditing ? "Salvar Alterações" : "Publicar Evento"}
             </Button>
           </DialogFooter>
         </form>

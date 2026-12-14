@@ -422,8 +422,9 @@ export function TableDetailActions({
             <div className="space-y-2.5">
               {pendingRequests.map((req) => {
                 const profile = req.profile;
-                const displayName =
-                  profile?.full_name || profile?.username || "Jogador";
+                const displayName = profile?.username
+                  ? `@${profile.username}`
+                  : "Jogador";
                 const isThisLoading =
                   isPending && pendingParticipantId === req.id;
 
@@ -440,28 +441,25 @@ export function TableDetailActions({
                             alt={displayName}
                           />
                           <AvatarFallback>
-                            {getInitials(
-                              profile?.full_name,
-                              profile?.username
-                            )}
+                            {getInitials(null, profile?.username)}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-foreground">
-                            {displayName}
-                          </p>
                           {profile?.username ? (
                             <Link
                               href={`/perfil/${profile.username}`}
-                              className="text-xs text-primary hover:underline"
+                              className="truncate text-sm font-medium text-primary hover:underline"
                             >
-                              @{profile.username} • {profile.neighborhood}
+                              @{profile.username}
                             </Link>
                           ) : (
-                            <span className="text-xs text-muted-foreground">
-                              Manaus
-                            </span>
+                            <p className="truncate text-sm font-medium text-foreground">
+                              {displayName}
+                            </p>
                           )}
+                          <p className="text-xs text-muted-foreground">
+                            {profile?.neighborhood || "Manaus"}
+                          </p>
                         </div>
                       </div>
                     </div>
@@ -519,8 +517,9 @@ export function TableDetailActions({
             <ul className="space-y-1.5">
               {approvedParticipants.map((participant) => {
                 const profile = participant.profile;
-                const displayName =
-                  profile?.full_name || profile?.username || "Jogador";
+                const displayName = profile?.username
+                  ? `@${profile.username}`
+                  : "Jogador";
                 return (
                   <li
                     key={participant.id}
@@ -533,7 +532,7 @@ export function TableDetailActions({
                           alt={displayName}
                         />
                         <AvatarFallback>
-                          {getInitials(profile?.full_name, profile?.username)}
+                          {getInitials(null, profile?.username)}
                         </AvatarFallback>
                       </Avatar>
                       <span className="truncate font-medium">

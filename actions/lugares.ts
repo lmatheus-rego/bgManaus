@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
   getNeighborhoodCoords,
+  isLabgAdminRole,
   isValidManausNeighborhood,
   normalizeNeighborhood,
 } from "@/lib/constants/manaus";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 import type {
   ActionResult,
   Venue,
@@ -231,17 +232,17 @@ async function requireAdmin() {
     };
   }
 
-  if (profile.role !== "admin") {
+  if (!isLabgAdminRole(profile.role)) {
     return {
       ok: false as const,
       error:
-        "Acesso restrito exclusivamente a administradores do Mesa Aberta Manaus.",
+        "Acesso restrito a Administradores LABG do Mesa Aberta Manaus.",
     };
   }
 
   return {
     ok: true as const,
-    supabase,
+    supabase: createAdminClient() ?? supabase,
     user,
     profile,
   };

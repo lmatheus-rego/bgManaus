@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
+import { isLabgAdminRole } from "@/lib/constants/manaus";
 import { createClient } from "@/lib/supabase/server";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -58,8 +59,7 @@ export default async function AdminCompeticoesPage() {
           .eq("id", user.id)
           .maybeSingle();
 
-        isStaff =
-          profile?.role === "admin" || profile?.role === "organizer";
+        isStaff = isLabgAdminRole(profile?.role);
 
         if (isStaff) {
           const [compRes, pointsRes, profilesRes, teamsRes] =

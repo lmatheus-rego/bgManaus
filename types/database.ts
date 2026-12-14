@@ -6,7 +6,14 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
-export type UserRole = "player" | "organizer" | "admin";
+export type UserRole = "player" | "organizer" | "labg_admin" | "admin";
+
+export interface EventAttachment {
+  name: string;
+  url: string;
+  type?: string;
+  size?: number;
+}
 export type GameSource = "ludopedia" | "bgdb" | "manual";
 export type ListingType = "none" | "sale" | "trade" | "both";
 export type TableDifficulty = "light" | "medium" | "heavy";
@@ -614,6 +621,8 @@ export interface Database {
           address: string;
           banner_url: string | null;
           external_link: string | null;
+          gallery_urls?: string[] | null;
+          attachments?: EventAttachment[] | null;
           created_at: string;
         };
         Insert: {
@@ -627,6 +636,8 @@ export interface Database {
           address: string;
           banner_url?: string | null;
           external_link?: string | null;
+          gallery_urls?: string[] | null;
+          attachments?: EventAttachment[] | null;
           created_at?: string;
         };
         Update: {
@@ -640,6 +651,8 @@ export interface Database {
           address?: string;
           banner_url?: string | null;
           external_link?: string | null;
+          gallery_urls?: string[] | null;
+          attachments?: EventAttachment[] | null;
           created_at?: string;
         };
         Relationships: [

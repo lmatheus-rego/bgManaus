@@ -177,7 +177,7 @@ export function RankingView({
     return (
       <div className="grid gap-4 md:grid-cols-3 md:items-end">
         {orderedSlots.map(({ item, slotIndex, orderClass }) => {
-          const displayName = item.full_name || item.username;
+          const displayName = `@${item.username}`;
           const visualPos = slotIndex + 1;
           const cardTheme =
             visualPos === 1
@@ -219,9 +219,6 @@ export function RankingView({
                   <div>
                     <p className="text-base font-bold text-foreground group-hover:text-primary group-hover:underline">
                       {displayName}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      @{item.username}
                     </p>
                   </div>
                 </Link>
@@ -612,7 +609,7 @@ export function RankingView({
                       </thead>
                       <tbody className="divide-y divide-border">
                         {individualEntries.map((row) => {
-                          const displayName = row.full_name || row.username;
+                          const displayName = `@${row.username}`;
                           const isTop3 = row.rank_position <= 3;
 
                           return (
@@ -651,7 +648,7 @@ export function RankingView({
                                       {displayName}
                                     </p>
                                     <p className="truncate text-xs text-muted-foreground">
-                                      @{row.username} • {row.neighborhood}
+                                      {row.neighborhood}
                                     </p>
                                   </div>
                                 </Link>

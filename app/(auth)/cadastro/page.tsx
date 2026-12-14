@@ -88,12 +88,12 @@ export default function CadastroPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="fullName">Nome completo</Label>
+            <Label htmlFor="fullName">Nome</Label>
             <Input
               id="fullName"
               type="text"
               required
-              placeholder="Ex.: Mariana Souza"
+              placeholder="Ex.: Mariana"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               disabled={isPending}

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
+import { isLabgAdminRole } from "@/lib/constants/manaus";
 import { getCurrentUserAndProfile } from "@/lib/supabase/profile";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -45,10 +46,11 @@ export default async function AdminLugaresPage() {
       if (user) {
         isAuthenticated = true;
         currentUserId = user.id;
-        isAdmin = profile?.role === "admin";
+        isAdmin = isLabgAdminRole(profile?.role);
 
         if (isAdmin) {
-          const { data } = await supabase
+          const adminDb = createAdminClient() ?? supabase;
+          const { data } = await adminDb
             .from("venues")
             .select(
               "*, submitter:profiles!venues_submitted_by_fkey(id, username, full_name, avatar_url, avatar_preset)"

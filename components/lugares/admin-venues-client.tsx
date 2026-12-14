@@ -154,8 +154,9 @@ export function AdminVenuesClient({
     const whatsappHref = buildWhatsappHref(venue.phone_whatsapp);
     const isBusy = reviewingId === venue.id || deletingId === venue.id;
     const isConfirmingDelete = confirmDeleteId === venue.id;
-    const submitterName =
-      venue.submitter?.full_name || venue.submitter?.username || null;
+    const submitterName = venue.submitter?.username
+      ? `@${venue.submitter.username}`
+      : null;
 
     return (
       <Card key={venue.id} className="overflow-hidden">

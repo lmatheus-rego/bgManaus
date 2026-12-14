@@ -29,6 +29,7 @@ import {
   isTableLocationTbd,
   TABLE_STATUS_LABELS,
 } from "@/lib/constants/manaus";
+import { getMyPrivateAddress } from "@/lib/supabase/profile";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import type {
@@ -41,6 +42,7 @@ import type {
   TableDifficulty,
   TableStatus,
 } from "@/types/database";
+import { EditTableDialog } from "@/components/mesas/edit-table-dialog";
 import {
   TableChat,
   type ChatSenderProfile,
@@ -89,10 +91,10 @@ function getCategoryBadgeClass(category: TableCategory): string {
     case "rpg":
       return "border-purple-500/40 bg-purple-500/15 text-purple-700 dark:text-purple-300";
     case "both":
-      return "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200";
+      return "border-primary/40 bg-primary/10 text-primary";
     case "boardgame":
     default:
-      return "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "border-blue-600/35 bg-blue-600/10 text-blue-800 dark:text-blue-200";
   }
 }
 
@@ -312,20 +314,39 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
     ? "neighborhood_only"
     : (table.address_visibility ?? "approved");
   let resolvedAddress: string | null = null;
+  let hostOwnAddress: string | null = null;
+  let defaultProfileAddress: string | null = null;
+
+  if (isHost && user) {
+    const [{ data: hostRpcAddr }, savedAddr] = await Promise.all([
+      supabase.rpc("get_table_address", { p_table_id: table.id }),
+      getMyPrivateAddress(user.id),
+    ]);
+    hostOwnAddress = hostRpcAddr?.trim() || null;
+    defaultProfileAddress = savedAddr;
+  }
 
   if (addressVisibility === "public") {
     resolvedAddress = table.public_address?.trim() || null;
     if (!resolvedAddress) {
+      if (isHost && hostOwnAddress) {
+        resolvedAddress = hostOwnAddress;
+      } else {
+        const { data: rpcAddress } = await supabase.rpc("get_table_address", {
+          p_table_id: table.id,
+        });
+        resolvedAddress = rpcAddress?.trim() || null;
+      }
+    }
+  } else if (addressVisibility === "approved" && user) {
+    if (isHost && hostOwnAddress) {
+      resolvedAddress = hostOwnAddress;
+    } else {
       const { data: rpcAddress } = await supabase.rpc("get_table_address", {
         p_table_id: table.id,
       });
       resolvedAddress = rpcAddress?.trim() || null;
     }
-  } else if (addressVisibility === "approved" && user) {
-    const { data: rpcAddress } = await supabase.rpc("get_table_address", {
-      p_table_id: table.id,
-    });
-    resolvedAddress = rpcAddress?.trim() || null;
   }
 
   let initialMessages: Message[] = [];
@@ -368,12 +389,13 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
     }));
   }
 
-  const hostDisplayName =
-    hostProfile?.full_name || hostProfile?.username || "Anfitrião";
+  const hostDisplayName = hostProfile?.username
+    ? `@${hostProfile.username}`
+    : "Anfitrião";
 
   const approvedSeatingPlayers: SeatingPlayer[] = approvedParticipants.map(
     (p) => ({
-      name: p.profile?.full_name || p.profile?.username || "Jogador",
+      name: p.profile?.username ? `@${p.profile.username}` : "Jogador",
       username: p.profile?.username,
     })
   );
@@ -478,6 +500,16 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                 {occupiedSeats}/{table.max_players} jogadores
               </span>
 
+              {isHost && (
+                <EditTableDialog
+                  table={table}
+                  initialGames={games}
+                  initialFullAddress={hostOwnAddress}
+                  defaultProfileAddress={defaultProfileAddress}
+                  minPlayersAllowed={occupiedSeats}
+                />
+              )}
+
               {user && (
                 <Link
                   href={`/partidas?mesa=${table.id}`}
@@ -501,23 +533,24 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                 alt={hostDisplayName}
               />
               <AvatarFallback className="bg-primary/15 font-semibold text-primary">
-                {getInitials(hostProfile?.full_name, hostProfile?.username)}
+                {getInitials(null, hostProfile?.username)}
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0">
               <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                 Anfitrião da mesa
               </p>
-              <p className="truncate text-sm font-semibold text-foreground">
-                {hostDisplayName}
-              </p>
-              {hostProfile?.username && (
+              {hostProfile?.username ? (
                 <Link
                   href={`/perfil/${hostProfile.username}`}
-                  className="text-xs font-medium text-primary hover:underline"
+                  className="truncate text-sm font-semibold text-primary hover:underline"
                 >
                   @{hostProfile.username}
                 </Link>
+              ) : (
+                <p className="truncate text-sm font-semibold text-foreground">
+                  {hostDisplayName}
+                </p>
               )}
             </div>
           </div>
@@ -604,25 +637,25 @@ export default async function MesaDetailPage({ params }: MesaDetailPageProps) {
                         )}
                       </li>
                       {approvedParticipants.map((participant) => {
-                        const pName =
-                          participant.profile?.full_name ||
-                          participant.profile?.username ||
-                          "Jogador";
+                        const pName = participant.profile?.username
+                          ? `@${participant.profile.username}`
+                          : "Jogador";
                         return (
                           <li
                             key={participant.id}
                             className="flex items-center justify-between gap-2"
                           >
-                            <span className="truncate text-blue-800 dark:text-blue-300">
-                              • {pName}
-                            </span>
-                            {participant.profile?.username && (
+                            {participant.profile?.username ? (
                               <Link
                                 href={`/perfil/${participant.profile.username}`}
-                                className="shrink-0 text-primary hover:underline"
+                                className="truncate font-medium text-blue-800 hover:underline dark:text-blue-300"
                               >
-                                @{participant.profile.username}
+                                • @{participant.profile.username}
                               </Link>
+                            ) : (
+                              <span className="truncate text-blue-800 dark:text-blue-300">
+                                • {pName}
+                              </span>
                             )}
                           </li>
                         );

@@ -100,7 +100,8 @@ bgManaus/
         ├── 0006_notifications_broadcast.sql # Tipos new_table e new_bazar_item no sininho (notificação comunitária)
         ├── 0007_play_sessions_and_ludopedia.sql # Diário de partidas (play_sessions e play_session_players)
         ├── 0008_table_date_tbd.sql # Campo date_tbd e scheduled_at opcional em game_tables ("Data a definir")
-        └── 0009_venues_manaus_catalog.sql # Catálogo deduplicado de 13 lugares e luderias em Manaus
+        ├── 0009_venues_manaus_catalog.sql # Catálogo deduplicado de 13 lugares e luderias em Manaus
+        └── 0010_labg_admin_and_event_media.sql # Role labg_admin (Administrador LABG), galeria/anexos em eventos e promoção Luyendyk
 ```
 
 ---

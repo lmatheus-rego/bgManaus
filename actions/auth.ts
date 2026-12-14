@@ -20,7 +20,7 @@ const signUpSchema = z.object({
   fullName: z
     .string()
     .trim()
-    .min(2, "Informe seu nome completo (mínimo 2 caracteres).")
+    .min(2, "Informe seu nome (mínimo 2 caracteres).")
     .max(80, "O nome deve ter no máximo 80 caracteres."),
   username: z
     .string()

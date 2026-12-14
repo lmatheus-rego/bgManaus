@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 import type { ActionResult, Game, GameSource } from "@/types/database";
 
 const manualGameSchema = z.object({
@@ -61,6 +61,88 @@ const ensureGameSchema = z.object({
   mechanics: z.array(z.string()).optional(),
 });
 
+async function fetchLudopediaGameDetails(ludopediaId: string): Promise<{
+  mechanics: string[];
+  playtime_minutes: number | null;
+  min_players: number | null;
+  max_players: number | null;
+}> {
+  const token = process.env.LUDOPEDIA_ACCESS_TOKEN?.trim();
+  if (!token || !ludopediaId) {
+    return {
+      mechanics: [],
+      playtime_minutes: null,
+      min_players: null,
+      max_players: null,
+    };
+  }
+
+  try {
+    const response = await fetch(
+      `https://ludopedia.com.br/api/v1/jogos/${encodeURIComponent(ludopediaId)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(4500),
+        cache: "no-store",
+      }
+    );
+
+    if (!response.ok) {
+      return {
+        mechanics: [],
+        playtime_minutes: null,
+        min_players: null,
+        max_players: null,
+      };
+    }
+
+    const detail = (await response.json()) as {
+      mecanicas?: Array<{ nm_mecanica?: unknown } | string>;
+      vl_tempo_jogo?: unknown;
+      qt_jogadores_min?: unknown;
+      qt_jogadores_max?: unknown;
+    };
+
+    const mechanics = Array.isArray(detail.mecanicas)
+      ? Array.from(
+          new Set(
+            detail.mecanicas
+              .map((item) => {
+                if (typeof item === "string") return item.trim();
+                if (item && typeof item.nm_mecanica === "string") {
+                  return item.nm_mecanica.trim();
+                }
+                return "";
+              })
+              .filter(Boolean)
+          )
+        )
+      : [];
+
+    const toPosInt = (v: unknown): number | null => {
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+    };
+
+    return {
+      mechanics,
+      playtime_minutes: toPosInt(detail.vl_tempo_jogo),
+      min_players: toPosInt(detail.qt_jogadores_min),
+      max_players: toPosInt(detail.qt_jogadores_max),
+    };
+  } catch {
+    return {
+      mechanics: [],
+      playtime_minutes: null,
+      min_players: null,
+      max_players: null,
+    };
+  }
+}
+
 export async function ensureGameInCatalogAction(input: {
   external_id: string;
   source: GameSource;
@@ -93,6 +175,13 @@ export async function ensureGameInCatalogAction(input: {
     };
   }
 
+  const isLudopediaItem =
+    parsed.data.source === "ludopedia" &&
+    parsed.data.external_id.startsWith("ludopedia:");
+  const ludopediaId = isLudopediaItem
+    ? parsed.data.external_id.slice("ludopedia:".length)
+    : "";
+
   const { data: existing } = await supabase
     .from("games")
     .select("*")
@@ -100,7 +189,48 @@ export async function ensureGameInCatalogAction(input: {
     .maybeSingle();
 
   if (existing) {
+    if (
+      isLudopediaItem &&
+      ludopediaId &&
+      (!existing.mechanics || existing.mechanics.length === 0)
+    ) {
+      const details = await fetchLudopediaGameDetails(ludopediaId);
+      if (details.mechanics.length > 0) {
+        const dbClient = createAdminClient() ?? supabase;
+        const { data: updated } = await dbClient
+          .from("games")
+          .update({
+            mechanics: details.mechanics,
+            playtime_minutes:
+              existing.playtime_minutes ?? details.playtime_minutes,
+            min_players: existing.min_players ?? details.min_players,
+            max_players: existing.max_players ?? details.max_players,
+          })
+          .eq("id", existing.id)
+          .select("*")
+          .maybeSingle();
+
+        if (updated) {
+          return { success: true, data: updated };
+        }
+      }
+    }
     return { success: true, data: existing };
+  }
+
+  let resolvedMechanics = parsed.data.mechanics ?? [];
+  let resolvedPlaytime = parsed.data.playtime_minutes ?? null;
+  let resolvedMinPlayers = parsed.data.min_players ?? null;
+  let resolvedMaxPlayers = parsed.data.max_players ?? null;
+
+  if (isLudopediaItem && ludopediaId && resolvedMechanics.length === 0) {
+    const details = await fetchLudopediaGameDetails(ludopediaId);
+    if (details.mechanics.length > 0) {
+      resolvedMechanics = details.mechanics;
+    }
+    resolvedPlaytime = resolvedPlaytime ?? details.playtime_minutes;
+    resolvedMinPlayers = resolvedMinPlayers ?? details.min_players;
+    resolvedMaxPlayers = resolvedMaxPlayers ?? details.max_players;
   }
 
   const { data: inserted, error } = await supabase
@@ -113,10 +243,10 @@ export async function ensureGameInCatalogAction(input: {
         original_title: parsed.data.original_title ?? null,
         cover_url: parsed.data.cover_url ?? null,
         weight: parsed.data.weight ?? null,
-        playtime_minutes: parsed.data.playtime_minutes ?? null,
-        min_players: parsed.data.min_players ?? null,
-        max_players: parsed.data.max_players ?? null,
-        mechanics: parsed.data.mechanics ?? [],
+        playtime_minutes: resolvedPlaytime,
+        min_players: resolvedMinPlayers,
+        max_players: resolvedMaxPlayers,
+        mechanics: resolvedMechanics,
       },
       { onConflict: "external_id" }
     )

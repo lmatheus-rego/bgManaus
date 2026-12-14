@@ -254,8 +254,9 @@ export function TeamsDialog({
         <div className="mt-3 flex flex-wrap gap-2">
           {team.team_members.map((member) => {
             const profile = member.profile;
-            const displayName =
-              profile?.full_name || profile?.username || "Jogador";
+            const displayName = profile?.username
+              ? `@${profile.username}`
+              : "Jogador";
             const memberIsCaptain = member.user_id === team.captain_id;
 
             return (

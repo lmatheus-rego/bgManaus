@@ -13,6 +13,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
+import { LabgAdminBadge } from "@/components/layout/labg-admin-badge";
 import { PlayerAvatar } from "@/components/layout/player-avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -309,7 +310,7 @@ export function HomeMatchesSection({
             <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0">
               {playerMatches.map((match) => {
                 const p = match.candidate.profile;
-                const displayName = p.full_name || p.username;
+                const displayName = `@${p.username}`;
                 const neighborhood = normalizeNeighborhood(p.neighborhood);
                 const topTags = Array.from(
                   new Set([
@@ -357,9 +358,12 @@ export function HomeMatchesSection({
                           size="default"
                         />
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-foreground hover:text-primary">
-                            {displayName}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <p className="truncate text-sm font-bold text-foreground hover:text-primary">
+                              {displayName}
+                            </p>
+                            <LabgAdminBadge compact role={p.role} />
+                          </div>
                           <p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
                             <MapPin className="size-3 shrink-0 text-primary" />
                             <span className="truncate">{neighborhood}</span>

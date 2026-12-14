@@ -10,7 +10,6 @@ import {
   MapPin,
   MessageSquare,
   Plus,
-  ShieldCheck,
   ShoppingBag,
   Store,
   Timer,
@@ -20,11 +19,11 @@ import {
 } from "lucide-react";
 import { signOutAction } from "@/actions/auth";
 import { BrandLogo } from "@/components/layout/brand-logo";
+import { LabgAdminBadge } from "@/components/layout/labg-admin-badge";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { PlayerAvatar } from "@/components/layout/player-avatar";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { FloatingTimerBar } from "@/components/partidas/floating-timer-bar";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -35,6 +34,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { isLabgAdminRole } from "@/lib/constants/manaus";
 import { cn } from "@/lib/utils";
 import type { NotificationItem, Profile } from "@/types/database";
 
@@ -68,9 +68,7 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
 
-  const isAdmin = profile?.role === "admin";
-  const isStaff =
-    profile?.role === "admin" || profile?.role === "organizer";
+  const isStaff = isLabgAdminRole(profile?.role);
 
   // Painel superior direito exibe apenas o apelido + avatar
   const nickname =
@@ -132,13 +130,7 @@ export function AppShell({
                     href="/admin/competicoes"
                     className="hidden items-center sm:inline-flex"
                   >
-                    <Badge
-                      variant="outline"
-                      className="gap-1 border-blue-600/35 bg-blue-600/10 text-blue-800 hover:bg-blue-600/20 dark:text-blue-200"
-                    >
-                      <ShieldCheck className="size-3.5" />
-                      {isAdmin ? "Admin" : "Organizador"}
-                    </Badge>
+                    <LabgAdminBadge compact role={profile?.role} />
                   </Link>
                 )}
 
@@ -236,20 +228,18 @@ export function AppShell({
                           <Trophy className="size-4 text-amber-400" />
                           Admin Competições LABG
                         </DropdownMenuItem>
+                        <DropdownMenuItem
+                          render={
+                            <Link
+                              href="/admin/lugares"
+                              className="cursor-pointer"
+                            />
+                          }
+                        >
+                          <Store className="size-4 text-primary" />
+                          Admin Lugares em Manaus
+                        </DropdownMenuItem>
                       </>
-                    )}
-                    {isAdmin && (
-                      <DropdownMenuItem
-                        render={
-                          <Link
-                            href="/admin/lugares"
-                            className="cursor-pointer"
-                          />
-                        }
-                      >
-                        <Store className="size-4 text-primary" />
-                        Admin Lugares em Manaus
-                      </DropdownMenuItem>
                     )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem

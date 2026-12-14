@@ -14,12 +14,12 @@ import {
   Lock,
   MapPin,
   MessageSquare,
-  ShieldCheck,
   Sparkles,
   Timer,
   Trophy,
   Users,
 } from "lucide-react";
+import { LabgAdminBadge } from "@/components/layout/labg-admin-badge";
 import { PlayerAvatar } from "@/components/layout/player-avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -52,22 +52,6 @@ interface ProfileViewProps {
   playStats?: ProfilePlayStats;
 }
 
-const ROLE_BADGE_MAP: Record<
-  "organizer" | "admin",
-  { label: string; className: string }
-> = {
-  organizer: {
-    label: "Organizador LABG",
-    className:
-      "border-blue-600/35 bg-blue-600/10 text-blue-800 dark:text-blue-200",
-  },
-  admin: {
-    label: "Admin",
-    className:
-      "border-primary/40 bg-primary/15 text-primary",
-  },
-};
-
 export function ProfileView({
   profile,
   userGames,
@@ -89,10 +73,6 @@ export function ProfileView({
 
   const displayName = profile.full_name || profile.username;
   const neighborhoodLabel = normalizeNeighborhood(profile.neighborhood);
-  const roleBadge =
-    profile.role === "admin" || profile.role === "organizer"
-      ? ROLE_BADGE_MAP[profile.role]
-      : null;
 
   const ownedCount = userGames.filter((g) => g.is_owned).length;
   const wantToPlayItems = userGames.filter((g) => g.want_to_play && g.game);
@@ -134,15 +114,7 @@ export function ProfileView({
                   <h1 className="break-words text-lg font-bold tracking-tight text-foreground sm:text-2xl">
                     {displayName}
                   </h1>
-                  {roleBadge && (
-                    <Badge
-                      variant="outline"
-                      className={cn("gap-1 text-[10px]", roleBadge.className)}
-                    >
-                      <ShieldCheck className="size-3" />
-                      {roleBadge.label}
-                    </Badge>
-                  )}
+                  <LabgAdminBadge role={profile.role} />
                   {isVersatile && (
                     <Badge className="gap-1 bg-blue-700 text-[10px] text-white">
                       <Sparkles className="size-2.5" />

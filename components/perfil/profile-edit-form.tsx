@@ -387,10 +387,10 @@ export function ProfileEditForm({
       {/* Nome, Apelido, Bairro e Tempo no Hobby */}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="edit-profile-fullname">Nome completo</Label>
+          <Label htmlFor="edit-profile-fullname">Nome</Label>
           <Input
             id="edit-profile-fullname"
-            placeholder="Ex.: Mariana Souza"
+            placeholder="Ex.: Mariana"
             value={fullName}
             maxLength={100}
             onChange={(e) => setFullName(e.target.value)}

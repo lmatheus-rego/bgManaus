@@ -409,8 +409,7 @@ export function BazarCatalog({ listings, currentUserId }: BazarCatalogProps) {
             const realPhotoCount = listing.photos.length;
             const displayImage =
               listing.photos[0] || listing.game.cover_url || null;
-            const sellerName =
-              listing.seller.full_name || listing.seller.username;
+            const sellerName = `@${listing.seller.username}`;
 
             return (
               <Card
@@ -828,25 +827,17 @@ export function BazarCatalog({ listings, currentUserId }: BazarCatalogProps) {
                     <Avatar>
                       <AvatarImage
                         src={detailsListing.seller.avatar_url ?? undefined}
-                        alt={
-                          detailsListing.seller.full_name ||
-                          detailsListing.seller.username
-                        }
+                        alt={detailsListing.seller.username}
                       />
                       <AvatarFallback className="bg-primary/10 font-semibold text-primary">
-                        {getInitials(
-                          detailsListing.seller.full_name ||
-                            detailsListing.seller.username
-                        )}
+                        {getInitials(detailsListing.seller.username)}
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-foreground">
-                        {detailsListing.seller.full_name ||
-                          detailsListing.seller.username}
+                        @{detailsListing.seller.username}
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
-                        @{detailsListing.seller.username} •{" "}
                         {detailsListing.seller.neighborhood}
                       </p>
                     </div>

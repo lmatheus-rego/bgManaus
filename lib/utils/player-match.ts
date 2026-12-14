@@ -525,60 +525,18 @@ export function rankTableMatches(
       const { table, games } = item;
       const isDateTbd = isTableDateTbd(table);
 
-      // 1. Nome do jogo na mesa vs "Quero Jogar" / Coleção (Peso 40%)
-      const matchedWantGames = games
-        .filter((g) => myWantGameIds.has(g.id))
-        .map((g) => g.title);
-      const matchedOwnedGames = games
-        .filter((g) => !myWantGameIds.has(g.id) && myOwnedGameIds.has(g.id))
-        .map((g) => g.title);
-
-      let gameMatchScore = 25;
-      if (matchedWantGames.length > 0) {
-        gameMatchScore = 100;
-      } else if (matchedOwnedGames.length > 0) {
-        gameMatchScore = 75;
-      } else if (table.decide_on_spot || games.length === 0) {
-        gameMatchScore = isMeVersatile ? 82 : 65;
-      }
-
-      // 2. Características da mesa & mecânicas dos jogos (Peso 30%)
+      // 1. Mecânicas reais vindas dos jogos da mesa (Ludopedia / catálogo)
       const tableTraitsRaw: string[] = [];
       for (const g of games) {
         for (const mech of g.mechanics ?? []) {
           tableTraitsRaw.push(normalizeMechanicLabel(mech));
         }
       }
-      if (table.category === "rpg" || table.category === "both") {
-        tableTraitsRaw.push("RPG de Mesa", "Roleplay & RPG");
-      }
-      if (table.difficulty === "light") {
-        tableTraitsRaw.push("Familiar & Party", "Abstrato & Rápido");
-      } else if (table.difficulty === "medium") {
-        tableTraitsRaw.push("Eurogame (Estratégia)", "Estratégia & Recursos");
-      } else if (table.difficulty === "heavy") {
-        tableTraitsRaw.push("Eurogame (Estratégia)", "Estratégia & Recursos");
-      }
 
       const tableTraits = Array.from(new Set(tableTraitsRaw.filter(Boolean)));
-      const matchedCharacteristics = tableTraits.filter((t) =>
-        myAllTastes.includes(t)
-      );
+      const hasGameMechanics = tableTraits.length > 0;
 
-      let characteristicsScore = 25;
-      if (isMeVersatile) {
-        characteristicsScore = Math.min(
-          100,
-          85 + matchedCharacteristics.length * 5
-        );
-      } else if (matchedCharacteristics.length > 0) {
-        characteristicsScore = Math.min(
-          100,
-          55 + matchedCharacteristics.length * 18
-        );
-      }
-
-      // 3. Horário / Data da Mesa vs Disponibilidade (Peso 30%)
+      // 2. Horário / Data da Mesa vs Disponibilidade
       let scheduleScore = 20;
       let matchedDay: string | null = null;
       let matchedPeriod: string | null = null;
@@ -606,7 +564,62 @@ export function rankTableMatches(
         }
       }
 
-      // 4. Proximidade em Manaus
+      // Se não foi possível obter mecânicas reais do jogo (ou jogo está em aberto),
+      // a compatibilidade considera exclusivamente os horários disponíveis.
+      if (!hasGameMechanics) {
+        return {
+          item,
+          score: Math.max(0, Math.min(100, Math.round(scheduleScore))),
+          gameMatchScore: 0,
+          characteristicsScore: 0,
+          scheduleScore,
+          matchedWantGames: [],
+          matchedOwnedGames: [],
+          matchedCharacteristics: [],
+          matchedDay,
+          matchedPeriod,
+          isDateTbd,
+          sameNeighborhood: false,
+          sameZone: false,
+          tableZone: null,
+          isMeVersatile: false,
+        };
+      }
+
+      // 3. Jogo da mesa vs "Quero Jogar" / Coleção (Peso 40%)
+      const matchedWantGames = games
+        .filter((g) => myWantGameIds.has(g.id))
+        .map((g) => g.title);
+      const matchedOwnedGames = games
+        .filter((g) => !myWantGameIds.has(g.id) && myOwnedGameIds.has(g.id))
+        .map((g) => g.title);
+
+      let gameMatchScore = 25;
+      if (matchedWantGames.length > 0) {
+        gameMatchScore = 100;
+      } else if (matchedOwnedGames.length > 0) {
+        gameMatchScore = 75;
+      }
+
+      // 4. Mecânicas reais em comum (Peso 30%)
+      const matchedCharacteristics = tableTraits.filter((t) =>
+        myAllTastes.includes(t)
+      );
+
+      let characteristicsScore = 25;
+      if (isMeVersatile) {
+        characteristicsScore = Math.min(
+          100,
+          85 + matchedCharacteristics.length * 5
+        );
+      } else if (matchedCharacteristics.length > 0) {
+        characteristicsScore = Math.min(
+          100,
+          55 + matchedCharacteristics.length * 18
+        );
+      }
+
+      // 5. Proximidade em Manaus
       const isLocationTbd = isTableLocationTbd(table.neighborhood);
       const tableNeighborhood = normalizeNeighborhood(table.neighborhood);
       const tableZone = isLocationTbd ? null : getManausZone(tableNeighborhood);

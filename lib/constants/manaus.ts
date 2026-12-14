@@ -565,6 +565,10 @@ export const MONTHS_PT = [
   { value: 12, label: "Dezembro" },
 ] as const;
 
+export function isLabgAdminRole(role: string | null | undefined): boolean {
+  return role === "admin" || role === "labg_admin" || role === "organizer";
+}
+
 export function formatBRL(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return "A combinar";

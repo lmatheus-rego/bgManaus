@@ -19,6 +19,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { LabgAdminBadge } from "@/components/layout/labg-admin-badge";
 import { PlayerAvatar } from "@/components/layout/player-avatar";
 import { EditProfileDialog } from "@/components/perfil/edit-profile-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -199,7 +200,6 @@ export function PlayerMatchHub({
 
       if (q) {
         const haystack = [
-          m.candidate.profile.full_name ?? "",
           m.candidate.profile.username,
           m.candidate.profile.neighborhood,
           ...m.candidate.games.map((g) => g.title),
@@ -1066,7 +1066,7 @@ export function PlayerMatchHub({
         <div className="grid gap-4 md:grid-cols-2">
           {filteredMatches.map((match) => {
             const p = match.candidate.profile;
-            const displayName = p.full_name || p.username;
+            const displayName = `@${p.username}`;
             const neighborhood = normalizeNeighborhood(p.neighborhood);
             const candDays = p.availability_days ?? [];
             const candPeriods = p.availability_periods ?? [];
@@ -1096,16 +1096,14 @@ export function PlayerMatchHub({
                             >
                               {displayName}
                             </Link>
+                            <LabgAdminBadge compact role={p.role} />
                             {match.isCandidateVersatile && (
-                              <Badge className="gap-1 bg-emerald-600 px-1.5 py-0 text-[10px] text-white">
+                              <Badge className="gap-1 bg-blue-700 px-1.5 py-0 text-[10px] text-white">
                                 <Sparkles className="size-2.5" />
                                 Versátil
                               </Badge>
                             )}
                           </div>
-                          <p className="truncate text-xs text-muted-foreground">
-                            @{p.username}
-                          </p>
                           <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px] text-muted-foreground">
                             <span className="inline-flex items-center gap-1 text-foreground/85">
                               <MapPin className="size-3 text-primary" />

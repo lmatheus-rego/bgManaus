@@ -44,9 +44,9 @@ function formatMessageTime(isoDate: string): string {
 }
 
 function getInitials(profile?: ChatSenderProfile): string {
-  const source = profile?.full_name || profile?.username || "JG";
+  const source = profile?.username || "JG";
   return source
-    .split(" ")
+    .split(/[\s._-]+/)
     .map((part) => part[0])
     .filter(Boolean)
     .slice(0, 2)
@@ -192,8 +192,9 @@ export function TableChat({
               const isOwn = msg.sender_id === currentUserId;
               const sender = profilesById[msg.sender_id];
               const isSenderHost = msg.sender_id === hostId;
-              const senderName =
-                sender?.full_name || sender?.username || "Jogador";
+              const senderName = sender?.username
+                ? `@${sender.username}`
+                : "Jogador";
 
               return (
                 <div

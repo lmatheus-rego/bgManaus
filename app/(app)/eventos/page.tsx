@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isLabgAdminRole } from "@/lib/constants/manaus";
 import { createClient } from "@/lib/supabase/server";
 import {
   EventsBoard,
@@ -43,15 +44,13 @@ export default async function EventosPage() {
         supabase
           .from("events")
           .select(
-            "*, organizer:profiles!events_organizer_id_fkey(id, username, full_name, avatar_url, neighborhood)"
+            "*, organizer:profiles!events_organizer_id_fkey(id, username, full_name, avatar_url, neighborhood, role)"
           )
           .order("event_date", { ascending: true }),
       ]);
 
-      isStaff =
-        profileRes.data?.role === "admin" ||
-        profileRes.data?.role === "organizer";
       events = (eventsRes.data ?? []) as CommunityEventWithOrganizer[];
+      isStaff = isLabgAdminRole(profileRes.data?.role);
     } catch {
       // Degradação graciosa se não houver conexão válida
     }

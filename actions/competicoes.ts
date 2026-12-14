@@ -2,17 +2,32 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { isLabgAdminRole } from "@/lib/constants/manaus";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 import type {
   ActionResult,
   CommunityEvent,
   Competition,
   CompetitionStatus,
   CompetitionType,
+  EventAttachment,
   Profile,
   RankingPoint,
   Team,
 } from "@/types/database";
+
+function isMissingColumnError(
+  error: { code?: string; message?: string } | null | undefined
+): boolean {
+  if (!error) return false;
+  if (error.code === "42703" || error.code === "PGRST204") return true;
+  const msg = (error.message ?? "").toLowerCase();
+  return (
+    msg.includes("schema cache") ||
+    (msg.includes("column") &&
+      (msg.includes("does not exist") || msg.includes("could not find")))
+  );
+}
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -98,6 +113,13 @@ const upsertRankingPointSchema = z.object({
 
 const pointIdSchema = z.string().uuid("Identificador de pontuação inválido.");
 
+const eventAttachmentSchema = z.object({
+  name: z.string().trim().min(1).max(160),
+  url: z.string().trim().url("URL de anexo inválida."),
+  type: z.string().trim().max(120).optional(),
+  size: z.number().int().nonnegative().optional(),
+});
+
 const createEventSchema = z.object({
   title: z
     .string()
@@ -144,6 +166,20 @@ const createEventSchema = z.object({
     .nullable()
     .optional()
     .or(z.literal("")),
+  galleryUrls: z
+    .array(z.string().trim().url("URL de foto da galeria inválida."))
+    .max(20, "Limite de 20 fotos na galeria por evento.")
+    .optional()
+    .default([]),
+  attachments: z
+    .array(eventAttachmentSchema)
+    .max(15, "Limite de 15 anexos por evento.")
+    .optional()
+    .default([]),
+});
+
+const updateEventSchema = createEventSchema.extend({
+  eventId: z.string().uuid("Identificador de evento inválido."),
 });
 
 const eventIdSchema = z.string().uuid("Identificador de evento inválido.");
@@ -174,16 +210,16 @@ async function requireStaff() {
     };
   }
 
-  if (profile.role !== "admin" && profile.role !== "organizer") {
+  if (!isLabgAdminRole(profile.role)) {
     return {
       ok: false as const,
-      error: "Acesso restrito a organizadores e administradores.",
+      error: "Acesso restrito a Administradores LABG.",
     };
   }
 
   return {
     ok: true as const,
-    supabase,
+    supabase: createAdminClient() ?? supabase,
     user,
     profile,
   };
@@ -809,11 +845,15 @@ export async function createEventAction(input: {
   address: string;
   bannerUrl?: string | null;
   externalLink?: string | null;
+  galleryUrls?: string[];
+  attachments?: EventAttachment[];
 }): Promise<ActionResult<CommunityEvent>> {
   const parsed = createEventSchema.safeParse({
     ...input,
     bannerUrl: input.bannerUrl || null,
     externalLink: input.externalLink || null,
+    galleryUrls: input.galleryUrls ?? [],
+    attachments: input.attachments ?? [],
   });
 
   if (!parsed.success) {
@@ -837,34 +877,209 @@ export async function createEventAction(input: {
     };
   }
 
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const isStaff = isLabgAdminRole(profile?.role);
+  const dbClient = isStaff ? (createAdminClient() ?? supabase) : supabase;
   const isoDate = new Date(parsed.data.eventDate).toISOString();
 
-  const { data, error } = await supabase
+  const baseInsert = {
+    organizer_id: user.id,
+    title: parsed.data.title,
+    description: parsed.data.description,
+    event_date: isoDate,
+    venue_name: parsed.data.venueName,
+    neighborhood: parsed.data.neighborhood,
+    address: parsed.data.address,
+    banner_url: parsed.data.bannerUrl || null,
+    external_link: parsed.data.externalLink || null,
+  };
+
+  const fullInsert = {
+    ...baseInsert,
+    gallery_urls: parsed.data.galleryUrls,
+    attachments: parsed.data.attachments,
+  };
+
+  let created: CommunityEvent | null = null;
+  let lastErr: { code?: string; message?: string } | null = null;
+
+  const attemptFull = await dbClient
     .from("events")
-    .insert({
-      organizer_id: user.id,
-      title: parsed.data.title,
-      description: parsed.data.description,
-      event_date: isoDate,
-      venue_name: parsed.data.venueName,
-      neighborhood: parsed.data.neighborhood,
-      address: parsed.data.address,
-      banner_url: parsed.data.bannerUrl || null,
-      external_link: parsed.data.externalLink || null,
-    })
+    .insert(fullInsert)
     .select("*")
     .single();
 
-  if (error || !data) {
+  if (attemptFull.data) {
+    created = attemptFull.data;
+  } else {
+    lastErr = attemptFull.error;
+    if (isMissingColumnError(attemptFull.error)) {
+      const attemptBase = await dbClient
+        .from("events")
+        .insert(baseInsert)
+        .select("*")
+        .single();
+      if (attemptBase.data) {
+        created = attemptBase.data;
+      } else {
+        lastErr = attemptBase.error;
+      }
+    }
+  }
+
+  if (!created) {
     return {
       success: false,
-      error: error?.message ?? "Não foi possível publicar o evento.",
+      error: lastErr?.message ?? "Não foi possível publicar o evento.",
     };
   }
 
   revalidatePath("/eventos");
   revalidatePath("/");
-  return { success: true, data };
+  return { success: true, data: created };
+}
+
+export async function updateEventAction(input: {
+  eventId: string;
+  title: string;
+  description: string;
+  eventDate: string;
+  venueName: string;
+  neighborhood: string;
+  address: string;
+  bannerUrl?: string | null;
+  externalLink?: string | null;
+  galleryUrls?: string[];
+  attachments?: EventAttachment[];
+}): Promise<ActionResult<CommunityEvent>> {
+  const parsed = updateEventSchema.safeParse({
+    ...input,
+    bannerUrl: input.bannerUrl || null,
+    externalLink: input.externalLink || null,
+    galleryUrls: input.galleryUrls ?? [],
+    attachments: input.attachments ?? [],
+  });
+
+  if (!parsed.success) {
+    return {
+      success: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        "Dados inválidos para atualizar o evento.",
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      success: false,
+      error: "Você precisa estar logado para editar um evento.",
+    };
+  }
+
+  const [{ data: existingEvent }, { data: profile }] = await Promise.all([
+    supabase
+      .from("events")
+      .select("id, organizer_id")
+      .eq("id", parsed.data.eventId)
+      .maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle(),
+  ]);
+
+  if (!existingEvent) {
+    return { success: false, error: "Evento não encontrado." };
+  }
+
+  const isStaff = isLabgAdminRole(profile?.role);
+  if (existingEvent.organizer_id !== user.id && !isStaff) {
+    return {
+      success: false,
+      error: "Apenas o organizador ou um Administrador LABG pode editar este evento.",
+    };
+  }
+
+  const dbClient = isStaff ? (createAdminClient() ?? supabase) : supabase;
+  const isoDate = new Date(parsed.data.eventDate).toISOString();
+
+  const baseUpdate = {
+    title: parsed.data.title,
+    description: parsed.data.description,
+    event_date: isoDate,
+    venue_name: parsed.data.venueName,
+    neighborhood: parsed.data.neighborhood,
+    address: parsed.data.address,
+    banner_url: parsed.data.bannerUrl || null,
+    external_link: parsed.data.externalLink || null,
+  };
+
+  const fullUpdate = {
+    ...baseUpdate,
+    gallery_urls: parsed.data.galleryUrls,
+    attachments: parsed.data.attachments,
+  };
+
+  let updated: CommunityEvent | null = null;
+  let lastErr: { code?: string; message?: string } | null = null;
+
+  const attemptFull = await dbClient
+    .from("events")
+    .update(fullUpdate)
+    .eq("id", parsed.data.eventId)
+    .select("*")
+    .single();
+
+  if (attemptFull.data) {
+    updated = attemptFull.data;
+  } else {
+    lastErr = attemptFull.error;
+    if (isMissingColumnError(attemptFull.error)) {
+      if (
+        parsed.data.galleryUrls.length > 0 ||
+        parsed.data.attachments.length > 0
+      ) {
+        return {
+          success: false,
+          error:
+            "Para salvar fotos da galeria e anexos, execute a migration 0010_labg_admin_and_event_media.sql no Supabase.",
+        };
+      }
+      const attemptBase = await dbClient
+        .from("events")
+        .update(baseUpdate)
+        .eq("id", parsed.data.eventId)
+        .select("*")
+        .single();
+      if (attemptBase.data) {
+        updated = attemptBase.data;
+      } else {
+        lastErr = attemptBase.error;
+      }
+    }
+  }
+
+  if (!updated) {
+    return {
+      success: false,
+      error: lastErr?.message ?? "Não foi possível atualizar o evento.",
+    };
+  }
+
+  revalidatePath("/eventos");
+  revalidatePath("/");
+  return { success: true, data: updated };
 }
 
 export async function deleteEventAction(
@@ -910,15 +1125,16 @@ export async function deleteEventAction(
     };
   }
 
-  const isStaff = profile?.role === "admin" || profile?.role === "organizer";
+  const isStaff = isLabgAdminRole(profile?.role);
   if (event.organizer_id !== user.id && !isStaff) {
     return {
       success: false,
-      error: "Apenas o organizador do evento ou a moderação pode excluí-lo.",
+      error: "Apenas o organizador do evento ou um Administrador LABG pode excluí-lo.",
     };
   }
 
-  const { error } = await supabase
+  const dbClient = isStaff ? (createAdminClient() ?? supabase) : supabase;
+  const { error } = await dbClient
     .from("events")
     .delete()
     .eq("id", parsedId.data);

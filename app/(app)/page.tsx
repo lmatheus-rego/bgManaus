@@ -385,7 +385,7 @@ async function loadPortalHomeData() {
           const profile = profileMap.get(row.user_id);
           const list = approvedByTable.get(row.table_id) ?? [];
           list.push({
-            name: profile?.full_name || profile?.username || "Jogador",
+            name: profile?.username ? `@${profile.username}` : "Jogador",
             username: profile?.username ?? null,
           });
           approvedByTable.set(row.table_id, list);
@@ -401,7 +401,7 @@ async function loadPortalHomeData() {
         const host = profileMap.get(table.host_id);
         return {
           table,
-          hostName: host?.full_name || host?.username || "Anfitrião",
+          hostName: host?.username ? `@${host.username}` : "Anfitrião",
           hostUsername: host?.username ?? null,
           hostAvatarUrl: host?.avatar_url ?? null,
           hostAvatarPreset: host?.avatar_preset ?? null,
@@ -418,7 +418,7 @@ async function loadPortalHomeData() {
       return {
         userId: row.user_id,
         username: row.username,
-        displayName: row.full_name || row.username,
+        displayName: `@${row.username}`,
         avatarUrl: row.avatar_url,
         avatarPreset: prof?.avatar_preset ?? null,
         neighborhood: row.neighborhood,
@@ -433,7 +433,7 @@ async function loadPortalHomeData() {
       return {
         userId: row.user_id,
         username: row.username,
-        displayName: row.full_name || row.username,
+        displayName: `@${row.username}`,
         avatarUrl: row.avatar_url,
         avatarPreset: prof?.avatar_preset ?? null,
         neighborhood: row.neighborhood,

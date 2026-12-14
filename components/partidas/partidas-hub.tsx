@@ -128,7 +128,7 @@ function makeDefaultPlayers(
       {
         id: "self",
         userId: currentUser.id,
-        name: currentUser.full_name || currentUser.username,
+        name: `@${currentUser.username}`,
         score: "",
         isWinner: false,
         isNewPlayer: false,
@@ -410,7 +410,7 @@ export function PartidasHub({
       {
         id: `user-${target.id}`,
         userId: target.id,
-        name: target.full_name || target.username,
+        name: `@${target.username}`,
         score: "",
         isWinner: false,
         isNewPlayer: false,
@@ -722,11 +722,7 @@ export function PartidasHub({
                       alt={session.recorder.username}
                     />
                     <AvatarFallback className="text-[9px]">
-                      {(
-                        session.recorder.full_name ||
-                        session.recorder.username ||
-                        "JG"
-                      )
+                      {(session.recorder.username || "JG")
                         .slice(0, 2)
                         .toUpperCase()}
                     </AvatarFallback>
@@ -1223,8 +1219,7 @@ export function PartidasHub({
                           <SelectContent>
                             {communityProfiles.map((member) => (
                               <SelectItem key={member.id} value={member.id}>
-                                {member.full_name || member.username} (@
-                                {member.username})
+                                @{member.username} ({member.neighborhood})
                               </SelectItem>
                             ))}
                           </SelectContent>

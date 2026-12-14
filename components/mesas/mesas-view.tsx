@@ -183,8 +183,9 @@ export function MesasView({ tables }: MesasViewProps) {
               );
               const extraGames = games.slice(1, 3);
               const extraGamesCount = Math.max(0, games.length - 1);
-              const hostDisplayName =
-                host?.full_name || host?.username || "Anfitrião";
+              const hostDisplayName = host?.username
+                ? `@${host.username}`
+                : "Anfitrião";
               const primaryGame = games[0] ?? null;
               const category: TableCategory = table.category ?? "boardgame";
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { isLabgAdminRole } from "@/lib/constants/manaus";
 import { getCurrentUserAndProfile } from "@/lib/supabase/profile";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 import type { Venue } from "@/types/database";
 import { VenuesBoard } from "@/components/lugares/venues-board";
 
@@ -41,7 +42,9 @@ export default async function LugaresPage({ searchParams }: LugaresPageProps) {
       ]);
 
       currentUserId = user?.id ?? null;
-      isAdmin = profile?.role === "admin";
+      isAdmin = isLabgAdminRole(profile?.role);
+
+      const adminDb = isAdmin ? (createAdminClient() ?? supabase) : supabase;
 
       const [approvedRes, ownRes, pendingCountRes] = await Promise.all([
         supabase
@@ -58,7 +61,7 @@ export default async function LugaresPage({ searchParams }: LugaresPageProps) {
               .order("created_at", { ascending: false })
           : Promise.resolve({ data: [] as Venue[] }),
         isAdmin
-          ? supabase
+          ? adminDb
               .from("venues")
               .select("id", { count: "exact", head: true })
               .eq("status", "pending")

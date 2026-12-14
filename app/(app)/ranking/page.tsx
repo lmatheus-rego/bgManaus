@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isLabgAdminRole } from "@/lib/constants/manaus";
 import { createClient } from "@/lib/supabase/server";
 import type {
   AnnualIndividualRanking,
@@ -131,9 +132,7 @@ export default async function RankingPage({ searchParams }: RankingPageProps) {
           .order("created_at", { ascending: false }),
       ]);
 
-      isStaff =
-        profileRes.data?.role === "admin" ||
-        profileRes.data?.role === "organizer";
+      isStaff = isLabgAdminRole(profileRes.data?.role);
       monthlyIndividual = monthlyIndRes.data ?? [];
       monthlyTeam = monthlyTeamRes.data ?? [];
       annualIndividual = annualIndRes.data ?? [];

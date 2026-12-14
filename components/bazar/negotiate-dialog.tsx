@@ -152,8 +152,9 @@ export function NegotiateDialog({
 
   if (!listing) return null;
 
-  const sellerName =
-    listing.seller.full_name || listing.seller.username || "Anunciante";
+  const sellerName = listing.seller.username
+    ? `@${listing.seller.username}`
+    : "Anunciante";
   const sellerInitials = sellerName
     .split(" ")
     .map((p) => p[0])

@@ -167,7 +167,7 @@ export default async function PartidasPage({ searchParams }: PartidasPageProps) 
         prefillPlayers.push({
           id: `user-${hostRes.data.id}`,
           userId: hostRes.data.id,
-          name: hostRes.data.full_name || hostRes.data.username,
+          name: `@${hostRes.data.username}`,
           score: "",
           isWinner: false,
           isNewPlayer: false,
@@ -182,7 +182,7 @@ export default async function PartidasPage({ searchParams }: PartidasPageProps) 
         prefillPlayers.push({
           id: `user-${row.profile.id}`,
           userId: row.profile.id,
-          name: row.profile.full_name || row.profile.username,
+          name: `@${row.profile.username}`,
           score: "",
           isWinner: false,
           isNewPlayer: false,
